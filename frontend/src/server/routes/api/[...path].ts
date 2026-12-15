@@ -29,8 +29,13 @@ export default defineEventHandler(async (event) => {
 		throw createError({ statusCode: 400, statusMessage: 'Bad Request' });
 	}
 
-	const target =
-		backendOrigin() + backendApiPath() + url.pathname.slice('/api'.length) + url.search;
+	const isWebRtcSignaling =
+		url.pathname === '/api/webrtc/sessions' ||
+		url.pathname.startsWith('/api/webrtc/sessions/');
+
+	const target = isWebRtcSignaling
+		? `http://localhost:3001${url.pathname}${url.search}`
+		: backendOrigin() + backendApiPath() + url.pathname.slice('/api'.length) + url.search;
 
 	const headers = new Headers();
 	for (const name of FORWARDED_HEADERS) {

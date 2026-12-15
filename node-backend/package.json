@@ -7,7 +7,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node --env-file=../.env.local src/server.js",
     "test": "node --test",
     "test:webrtc": "node interop-browser.manual.js",
     "test:webrtc:browser": "node webrtc-browser.manual.js"
