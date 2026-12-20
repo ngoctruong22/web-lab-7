@@ -1,13 +1,71 @@
 # Native Node.js service
 
-This service is the native Node.js component of Lab 6. It provides WebRTC signaling and DataChannel operations through Werift, internal audit ingestion and a persistent append-only NDJSON journal.
+The native Node.js component of the project. It provides:
 
-## Nginx integration
+* **Lab 6**: WebRTC signaling and DataChannel operations through Werift, internal audit ingestion and a persistent append-only NDJSON journal;
+* **Lab 7** (`src/ai`): RAG over a Telegram chat, the chat assistant with read-only student tools, the animation playground and the WebSocket that reports indexing progress.
+
+Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test it with `npm test` (94 tests, no Docker or model needed). See the repository `README.md` for the whole system and `docs/lab7/` for Lab 7 details.
+
+## Lab 7 module (`src/ai`)
+
+```
+src/ai/
+  config.js            environment -> settings (all optional, safe defaults)
+  auth/                IdentityVerifier: every request is checked against Java with the caller's Bearer token
+  data/                chat data contract: ChatDataProvider / NormalizedMessage (+ .d.ts, JSON Schema), mock, JSONL, Telegram export adapter
+  rag/                 cleaning, chunking, embeddings (Ollama, hash), vector stores (Qdrant, local), indexer, job queue, retrieval + answer verification
+  llm/                 Ollama provider (streaming, tools, JSON output) and an offline mock
+  assistant/           history store (one file per user), slash commands, read-only student tools, tool loop
+  playground/          scene schema + validator, templates, prompt with one-shot examples, generation service
+  realtime/            WebSocket hub for indexing progress
+  routes.js            HTTP routes (JSON and Server-Sent Events)
+  index.js             wiring (createAiModule)
+```
+
+Routes (all need `Authorization: Bearer <access token>`; Nginx forwards `/api/rag`, `/api/assistant`, `/api/playground` and `/ws/` here):
+
+* `GET /api/rag/status`, `POST /api/rag/index` (ADMIN), `GET /api/rag/jobs[/{id}]`, `POST /api/rag/jobs/{id}/cancel` (ADMIN), `POST /api/rag/ask`, `GET /api/rag/messages/{id}`
+* `POST /api/assistant/chat` (JSON, or SSE with `Accept: text/event-stream`), `GET|POST /api/assistant/conversations`, `GET|DELETE /api/assistant/conversations/{id}`, `GET /api/assistant/commands`, `GET /api/assistant/tools`
+* `GET /api/playground/info`, `POST /api/playground/generate`
+* `WS /ws/rag`: the first message must be `{"type":"auth","token":"..."}`; then `job.progress` events carry the job id, stage and processed fragments.
+
+### Configuration
+
+All variables are optional. Defaults and the full table are in the repository `README.md` (section "Configuration reference").
+The most useful ones: `LLM_PROVIDER` (`ollama`|`mock`), `LLM_MODEL`, `OLLAMA_URL`, `EMBEDDING_PROVIDER` (`ollama`|`hash`), `EMBEDDING_MODEL`,
+`VECTOR_STORE` (`qdrant`|`local`), `CHAT_DATA_PROVIDER` (`mock`|`jsonl`|`telegram-export`|`module`), `CHAT_DATA_PATH`, `CHAT_DATA_MODULE`, `RAG_MIN_SCORE`, `AI_DATA_DIR`, `AI_ENABLED`.
+
+An offline run with no model: `LLM_PROVIDER=mock EMBEDDING_PROVIDER=hash VECTOR_STORE=local`.
+
+### Security rules
+
+* No access token, an invalid token or the internal Java-to-Node token: `401`. Identity always comes from Java (`/api/auth/identity`); the JWT is never decoded here.
+* The LLM can call only read-only tools, always with the caller's own token; the student `notes` field never reaches the model.
+* Conversation history is a file per user named by a hash of the verified username.
+* Starting, rebuilding and cancelling indexing is ADMIN only.
+
+### Plugging in the Telegram data module
+
+Implement the `ChatDataProvider` interface (`src/ai/data/chat-data.d.ts`) and either export `createChatDataProvider(options)` from a module (`CHAT_DATA_PROVIDER=module`, `CHAT_DATA_MODULE=...`) or write a `.jsonl` file with one `NormalizedMessage` per line (`CHAT_DATA_PROVIDER=jsonl`). Validate the result with:
+
+```bash
+CHAT_DATA_PROVIDER=jsonl CHAT_DATA_PATH=../chat-data/chat.jsonl npm run check:chat-data
+```
+
+See `docs/lab7/DATA_CONTRACT.md`.
+
+### Tests
+
+`npm test` runs everything with `node --test`: the data contract, cleaning and chunking, local and Qdrant stores (Qdrant against a fake fetch; a real Qdrant was also tried), the indexing pipeline and job queue, RAG answers (full, partial, none, invalid citations, bad model output), the playground schema and generation, tool validation, and end-to-end HTTP/SSE/WebSocket scenarios against a fake Java backend, including that the LLM tools use the caller's own token and that users cannot see each other's history.
+
+## Lab 6: Nginx integration
 
 The Node.js HTTP process listens on port `3001` inside the Docker network. Nginx is the public HTTP gateway:
 
 * `POST /api/webrtc/sessions` is proxied to `node-backend:3001`;
 * `DELETE /api/webrtc/sessions/{sessionId}` is proxied to the same private service;
+* `/api/rag`, `/api/assistant`, `/api/playground` and the WebSocket `/ws/` (Lab 7) are proxied to the same service, with response buffering off so the chat can stream;
 * ordinary `/api/` requests are proxied to Java;
 * `/` is proxied to the Angular/AnalogJS SSR service.
 
