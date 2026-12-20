@@ -2,6 +2,56 @@
 	display: block;
 }
 
+/*
+ * Workbench: the page on the left, the chat sidebar docked on the right. The sidebar is sticky, so it
+ * stays in view while the page scrolls. Its width is the --chat-width variable on <html>.
+ */
+.workbench {
+	display: flex;
+	align-items: flex-start;
+	width: 100%;
+}
+
+.workbench-main {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.workbench-side {
+	display: none;
+	flex: 0 0 var(--chat-width, 420px);
+	width: var(--chat-width, 420px);
+	position: sticky;
+	top: 0;
+	height: 100vh;
+	height: 100dvh;
+	/* above the theme's decorative frame (z-index 120-130), below modals and toasts */
+	z-index: 140;
+
+	&.open {
+		display: block;
+	}
+
+	/* phones and the maximised chat cover the window instead of squeezing the page */
+	&.open.overlay {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		flex: none;
+		z-index: 1500;
+	}
+}
+
+/* while the handle is dragged: no text selection, no hover work under the pointer */
+.workbench.resizing {
+	user-select: none;
+	cursor: col-resize;
+
+	.workbench-main {
+		pointer-events: none;
+	}
+}
+
 .theme-frame-wrapper {
 	position: relative;
 	box-sizing: border-box;

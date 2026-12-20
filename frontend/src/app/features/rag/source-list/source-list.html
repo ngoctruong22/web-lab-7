@@ -1,0 +1,61 @@
+@if (sources().length > 0) {
+	<section class="sources" [class.compact]="compact()" aria-label="{{ heading() }}">
+		<h3 class="sources-title">{{ heading() }} · {{ sources().length }}</h3>
+		<ol class="source-items">
+			@for (source of sources(); track source.messageId) {
+				<li class="source">
+					<blockquote class="quote">{{ source.quote }}</blockquote>
+					<div class="meta">
+						<span class="author">{{ source.author }}</span>
+						<span>{{ formatDate(source.date) }}</span>
+						<span class="id" title="ID сообщения в Telegram"
+							>ID {{ source.messageId }}</span
+						>
+						@if (!compact()) {
+							<span title="Релевантность найденного фрагмента">{{
+								source.score
+							}}</span>
+						}
+						@if (kind() === 'cited') {
+							@if (source.quoteVerified) {
+								<span class="badge ok" title="Цитата дословно найдена в сообщении"
+									>цитата проверена</span
+								>
+							} @else {
+								<span
+									class="badge warn"
+									title="Модель привела неточную цитату, показан фрагмент настоящего сообщения"
+								>
+									показан фрагмент сообщения
+								</span>
+							}
+						}
+					</div>
+					<button type="button" class="link" (click)="toggleOriginal(source.messageId)">
+						@if (original(source.messageId) || state(source.messageId)) {
+							Скрыть исходное сообщение
+						} @else {
+							Исходное сообщение
+						}
+					</button>
+					@if (state(source.messageId) === 'loading') {
+						<p class="original muted">Загрузка…</p>
+					} @else if (state(source.messageId) === 'missing') {
+						<p class="original muted">Не удалось найти сообщение в исходных данных.</p>
+					} @else if (original(source.messageId); as message) {
+						<div class="original">
+							<div class="original-meta">
+								{{ message.author.name }} · {{ formatDate(message.date) }} · ID
+								{{ message.id }}
+								@if (message.replyToId) {
+									· ответ на {{ message.replyToId }}
+								}
+							</div>
+							<p class="original-text">{{ message.text }}</p>
+						</div>
+					}
+				</li>
+			}
+		</ol>
+	</section>
+}

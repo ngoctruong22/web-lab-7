@@ -2,6 +2,14 @@
 	<div class="header-container">
 		<h1 class="header-title"><a routerLink="/">Система Заявок Студентов</a></h1>
 
+		@if (auth.isLoggedIn()) {
+			<nav class="header-nav" aria-label="Разделы">
+				<a routerLink="/students" routerLinkActive="active">Студенты</a>
+				<a routerLink="/rag" routerLinkActive="active">RAG</a>
+				<a routerLink="/playground" routerLinkActive="active">Playground</a>
+			</nav>
+		}
+
 		<div class="header-auth" [class.header-auth-user]="auth.isLoggedIn()">
 			@if (auth.isLoggedIn()) {
 				@if (auth.role() === 'ADMIN') {
@@ -21,6 +29,41 @@
 						}
 					</span>
 				}
+				<!-- toggles the chat sidebar, like the layout buttons of the VS Code title bar -->
+				<button
+					type="button"
+					class="btn btn-secondary btn-icon chat-toggle"
+					[class.active]="chatLayout.open()"
+					[attr.aria-pressed]="chatLayout.open()"
+					aria-label="Чат"
+					title="Чат (Ctrl+Alt+B)"
+					(click)="toggleChat($event)"
+				>
+					<svg
+						viewBox="0 0 16 16"
+						width="20"
+						height="20"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.3"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+						<path d="M10 2.75v10.5" />
+						@if (chatLayout.open()) {
+							<rect
+								x="10"
+								y="3.25"
+								width="3.75"
+								height="9.5"
+								fill="currentColor"
+								stroke="none"
+								opacity="0.55"
+							/>
+						}
+					</svg>
+				</button>
 				<a
 					class="btn btn-secondary btn-icon"
 					routerLink="/profile"

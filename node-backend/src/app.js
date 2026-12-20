@@ -1,34 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
 import { validateAuditEvent } from './audit/event.js';
 import { loadConfig } from './config.js';
+import { readBearerToken, readJsonBody, sendJson } from './http/utils.js';
 
 const MAX_REQUEST_TARGET_BYTES = 2_048;
 const MAX_REQUEST_BODY_BYTES = 32 * 1_024;
 const MAX_SIGNALING_BODY_BYTES = 256 * 1_024;
-const MAX_ACCESS_TOKEN_BYTES = 8 * 1_024;
 const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function sendJson(response, statusCode, body, { allow, closeConnection = false } = {}) {
-	const payload = Buffer.from(JSON.stringify(body));
-	response.statusCode = statusCode;
-	response.setHeader('Content-Type', 'application/json; charset=utf-8');
-	response.setHeader('Content-Length', payload.byteLength);
-	response.setHeader('Cache-Control', 'no-store');
-	response.setHeader('X-Content-Type-Options', 'nosniff');
-	if (allow) response.setHeader('Allow', allow);
-	if (closeConnection) response.setHeader('Connection', 'close');
-	response.end(payload);
-}
-
-function readBearerToken(request) {
-	const authorization = request.headers.authorization;
-	if (typeof authorization !== 'string' || !authorization.startsWith('Bearer ')) return undefined;
-	const token = authorization.slice(7);
-	if (token.length === 0 || Buffer.byteLength(token, 'utf8') > MAX_ACCESS_TOKEN_BYTES || /\s/.test(token)) {
-		return undefined;
-	}
-	return token;
-}
 
 function isAuthorized(request, expectedToken) {
 	const token = readBearerToken(request);
@@ -38,36 +16,7 @@ function isAuthorized(request, expectedToken) {
 	return providedToken.byteLength === expected.byteLength && timingSafeEqual(providedToken, expected);
 }
 
-async function readJsonBody(request, maximumBytes = MAX_REQUEST_BODY_BYTES) {
-	const contentLengthHeader = request.headers['content-length'];
-	if (contentLengthHeader !== undefined) {
-		const contentLength = Number(contentLengthHeader);
-		if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
-			throw Object.assign(new Error('Invalid Content-Length'), { statusCode: 400 });
-		}
-		if (contentLength > maximumBytes) {
-			throw Object.assign(new Error('Request body exceeds the allowed size'), { statusCode: 413 });
-		}
-	}
-
-	const chunks = [];
-	let size = 0;
-	for await (const chunk of request) {
-		size += chunk.byteLength;
-		if (size > maximumBytes) {
-			throw Object.assign(new Error('Request body exceeds the allowed size'), { statusCode: 413 });
-		}
-		chunks.push(chunk);
-	}
-
-	try {
-		return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-	} catch {
-		throw Object.assign(new Error('Request body must contain valid JSON'), { statusCode: 400 });
-	}
-}
-
-export function createApp({ config = loadConfig(), auditJournal, realtimeSessions } = {}) {
+export function createApp({ config = loadConfig(), auditJournal, realtimeSessions, aiRoutes } = {}) {
 	return async (request, response) => {
 		const target = request.url ?? '/';
 		if (Buffer.byteLength(target, 'utf8') > MAX_REQUEST_TARGET_BYTES) {
@@ -181,6 +130,12 @@ export function createApp({ config = loadConfig(), auditJournal, realtimeSession
 				return;
 			}
 			sendJson(response, 200, { status: 'closed' });
+			return;
+		}
+
+		// Lab 7: RAG, assistant and playground endpoints. The module authenticates every request itself.
+		if (aiRoutes?.matches(pathname)) {
+			await aiRoutes.handle(request, response, pathname);
 			return;
 		}
 

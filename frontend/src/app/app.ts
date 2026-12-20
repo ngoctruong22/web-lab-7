@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
 	NavigationCancel,
@@ -20,6 +20,8 @@ import { FallingEffect } from './theme/falling-effect/falling-effect';
 import { ThemeFrame } from './theme/theme-frame/theme-frame';
 import { WelcomePigeon } from './theme/welcome-pigeon/welcome-pigeon';
 import { WebRtcService } from './core/webrtc/webrtc.service';
+import { ChatLayoutService } from './features/chat/chat-layout.service';
+import { ChatSidebar } from './features/chat/chat-sidebar/chat-sidebar';
 
 /** Application shell: themed page frame, header, the routed screen and the global overlays. */
 @Component({
@@ -32,18 +34,37 @@ import { WebRtcService } from './core/webrtc/webrtc.service';
 		AuthModal,
 		AlertContainer,
 		WelcomePigeon,
+		ChatSidebar,
 	],
 	templateUrl: './app.html',
 	styleUrl: './app.scss',
 })
 export class App {
 	private readonly router = inject(Router);
-	private readonly auth = inject(AuthService);
 	private readonly alert = inject(AlertService);
 	protected readonly loading = inject(LoadingService);
+	protected readonly auth = inject(AuthService);
+	protected readonly layout = inject(ChatLayoutService);
 	private readonly realtime = inject(WebRtcService);
 
+	/** Ctrl+Alt+B shows/hides the chat, the shortcut VS Code uses for its secondary side bar. */
+	@HostListener('document:keydown', ['$event'])
+	protected onKeydown(event: KeyboardEvent): void {
+		if (
+			(event.ctrlKey || event.metaKey) &&
+			event.altKey &&
+			event.code === 'KeyB' &&
+			this.auth.isLoggedIn()
+		) {
+			event.preventDefault();
+			this.layout.toggle();
+		}
+	}
+
 	constructor() {
+		// the saved width / open state is read in the browser only: the server always renders the chat closed
+		afterNextRender(() => this.layout.init());
+
 		// Loading state: a navigation is "loading" while its resolvers fetch data. The first
 		// navigation (id 1) is skipped: it is the page the server already rendered.
 		const tracked = new Set<number>();

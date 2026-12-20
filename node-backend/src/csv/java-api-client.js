@@ -82,6 +82,21 @@ export class JavaApiClient {
 		return this.request(`/api/students?${query}`, { signal });
 	}
 
+	/** Read-only student query with the filters of GET /api/students (Lab 7 assistant tools). */
+	listStudents({ page = 0, size = 20, search, fullName, groupName, dormitoryNumber, foreigner, sortBy = 'isuId', sortDirection = 'asc', signal } = {}) {
+		const query = new URLSearchParams({ page: String(page), size: String(size), sortBy, sortDirection });
+		const filters = { search, fullName, groupName, dormitoryNumber, foreigner };
+		for (const [name, value] of Object.entries(filters)) {
+			if (value !== undefined && value !== null && value !== '') query.set(name, String(value));
+		}
+		return this.request(`/api/students?${query}`, { signal });
+	}
+
+	getStudent(isuId, { signal } = {}) {
+		if (!/^[1-9]\d{0,18}$/.test(String(isuId))) throw new TypeError('isuId must be a positive integer');
+		return this.request(`/api/students/${isuId}`, { signal });
+	}
+
 	getAuditRevision({ signal } = {}) {
 		return this.request('/api/audit/revision', { signal });
 	}

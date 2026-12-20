@@ -22,6 +22,14 @@ import { backendApiPath, backendOrigin } from '../../../app/core/config/backend-
  *  "Invalid CORS request"), NOT `Cookie` and NOT `Referer`. */
 const FORWARDED_HEADERS = ['authorization', 'content-type', 'accept', 'accept-language'];
 const PROXY_TIMEOUT_MS = 15_000;
+/** A language model needs far longer than a CRUD call (and the chat answer is streamed). */
+const AI_PROXY_TIMEOUT_MS = 180_000;
+/** Paths served by the Node.js service (port 3001) instead of the Java backend. */
+const NODE_SERVICE_PREFIXES = ['/api/webrtc/sessions', '/api/rag', '/api/assistant', '/api/playground'];
+
+const isNodeServicePath = (pathname: string): boolean =>
+	NODE_SERVICE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+const isAiPath = (pathname: string): boolean => isNodeServicePath(pathname) && !pathname.startsWith('/api/webrtc');
 
 export default defineEventHandler(async (event) => {
 	const url = getRequestURL(event);
@@ -29,11 +37,7 @@ export default defineEventHandler(async (event) => {
 		throw createError({ statusCode: 400, statusMessage: 'Bad Request' });
 	}
 
-	const isWebRtcSignaling =
-		url.pathname === '/api/webrtc/sessions' ||
-		url.pathname.startsWith('/api/webrtc/sessions/');
-
-	const target = isWebRtcSignaling
+	const target = isNodeServicePath(url.pathname)
 		? `http://localhost:3001${url.pathname}${url.search}`
 		: backendOrigin() + backendApiPath() + url.pathname.slice('/api'.length) + url.search;
 
@@ -54,7 +58,7 @@ export default defineEventHandler(async (event) => {
 				headers,
 				body,
 				redirect: 'manual',
-				signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+				signal: AbortSignal.timeout(isAiPath(url.pathname) ? AI_PROXY_TIMEOUT_MS : PROXY_TIMEOUT_MS),
 			},
 		});
 	} catch {

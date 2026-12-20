@@ -15,10 +15,16 @@ export default defineConfig(({ mode }) => ({
 	server: {
 		port: 4200,
 		proxy: {
+			// Node.js service: WebRTC signaling (Lab 6), RAG / assistant / playground (Lab 7)
 			'/api/webrtc/sessions': {
 				target: 'http://localhost:3001',
 				changeOrigin: true,
 			},
+			'/api/rag': { target: 'http://localhost:3001', changeOrigin: true },
+			'/api/assistant': { target: 'http://localhost:3001', changeOrigin: true },
+			'/api/playground': { target: 'http://localhost:3001', changeOrigin: true },
+			// indexing progress WebSocket
+			'/ws': { target: 'ws://localhost:3001', ws: true, changeOrigin: true },
 			'/api': {
 				target: 'http://localhost:8080',
 				changeOrigin: true,

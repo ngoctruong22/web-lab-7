@@ -81,12 +81,34 @@ services:
       - WEBRTC_SESSION_IDLE_TIMEOUT_MS=${WEBRTC_SESSION_IDLE_TIMEOUT_MS:-900000}
       - WEBRTC_IDENTITY_REVALIDATION_MS=${WEBRTC_IDENTITY_REVALIDATION_MS:-30000}
       - JAVA_API_TIMEOUT_MS=${JAVA_API_TIMEOUT_MS:-10000}
+      # --- Lab 7: RAG / assistant / playground (see docs/lab7/README.md) ---
+      - AI_ENABLED=${AI_ENABLED:-true}
+      - AI_DATA_DIR=/app/data
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - OLLAMA_URL=${OLLAMA_URL:-http://ollama:11434}
+      - LLM_MODEL=${LLM_MODEL:-qwen2.5:7b-instruct}
+      - LLM_NUM_CTX=${LLM_NUM_CTX:-8192}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-ollama}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-bge-m3}
+      - VECTOR_STORE=${VECTOR_STORE:-qdrant}
+      - QDRANT_URL=${QDRANT_URL:-http://qdrant:6333}
+      - QDRANT_COLLECTION=${QDRANT_COLLECTION:-telegram_chat}
+      - CHAT_DATA_PROVIDER=${CHAT_DATA_PROVIDER:-mock}
+      - CHAT_DATA_PATH=${CHAT_DATA_PATH:-/app/chat-data/result.json}
+      - CHAT_DATA_MODULE=${CHAT_DATA_MODULE:-}
+      - CHAT_ID=${CHAT_ID:-vyazma-baraholka}
+      - CHAT_TITLE=${CHAT_TITLE:-ВЯЗЬМА БАРАХОЛКА}
+      - RAG_TOP_K=${RAG_TOP_K:-6}
+      - RAG_MIN_SCORE=${RAG_MIN_SCORE:-0.35}
+      - ASSISTANT_NAME=${ASSISTANT_NAME:-Stupid}
     expose:
       - "3001"
     ports:
       - "${WEBRTC_UDP_PORT_MIN:-56000}-${WEBRTC_UDP_PORT_MAX:-56010}:${WEBRTC_UDP_PORT_MIN:-56000}-${WEBRTC_UDP_PORT_MAX:-56010}/udp"
     volumes:
       - node-audit-data:/app/data
+      # the Telegram export (result.json / chat.jsonl) or the module of the data-processing team
+      - ./chat-data:/app/chat-data:ro
     depends_on:
       - backend
     restart: always
@@ -103,9 +125,61 @@ services:
     networks:
       - app-network
 
+  # ------------------------------------------------------------------------------------------
+  # Lab 7. The "ai" profile adds the vector database and the local language models:
+  #   docker compose --profile ai up --build -d        (or set COMPOSE_PROFILES=ai in .env)
+  # Without it the site works as before; the assistant then answers that the model is unreachable.
+  # ------------------------------------------------------------------------------------------
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    profiles: ["ai"]
+    expose:
+      - "6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    expose:
+      - "11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    # NVIDIA GPU (needs the NVIDIA Container Toolkit): uncomment
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  # one-shot: downloads the models the first time (several GB), then exits
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull ${LLM_MODEL:-qwen2.5:7b-instruct} && ollama pull ${EMBEDDING_MODEL:-bge-m3}"
+    restart: "no"
+    networks:
+      - app-network
+
 volumes:
   sqlite-data:
   node-audit-data:
+  qdrant-data:
+  ollama-models:
 
 networks:
   app-network:

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lab7.local/schemas/normalized-message.json",
+  "title": "NormalizedMessage (schema version 1)",
+  "description": "One message of the chat after the raw Telegram data was processed. One JSON object per line in a .jsonl file.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "chatId", "kind", "date", "author", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 40, "description": "String, Telegram ids are int64" },
+    "chatId": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["message", "service"] },
+    "date": { "type": "string", "format": "date-time" },
+    "editedAt": { "type": ["string", "null"], "format": "date-time" },
+    "author": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": ["string", "null"] },
+        "name": { "type": "string", "minLength": 1 },
+        "username": { "type": ["string", "null"] }
+      }
+    },
+    "text": { "type": "string", "maxLength": 20000 },
+    "replyToId": { "type": ["string", "null"] },
+    "threadId": { "type": ["string", "null"] },
+    "forwardedFrom": { "type": ["string", "null"] },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "enum": ["photo", "video", "document", "audio", "voice", "sticker", "animation", "contact", "location", "poll", "other"] },
+          "name": { "type": ["string", "null"] },
+          "mimeType": { "type": ["string", "null"] },
+          "sizeBytes": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "text"],
+        "properties": {
+          "type": { "enum": ["url", "phone", "email", "mention", "hashtag", "other"] },
+          "text": { "type": "string" },
+          "href": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "lang": { "type": ["string", "null"] },
+    "cleaning": {
+      "type": "object",
+      "required": ["excluded", "reasons"],
+      "properties": {
+        "excluded": { "type": "boolean" },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "extra": { "type": "object" }
+  }
+}
