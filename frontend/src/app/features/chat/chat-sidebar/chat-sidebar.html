@@ -1,0 +1,350 @@
+<aside class="chat" [attr.aria-label]="'Чат: ' + chat.agentName()">
+	@if (!layout.isMobile() && !layout.maximized()) {
+		<div
+			class="resize-handle"
+			[class.active]="layout.resizing()"
+			role="separator"
+			aria-orientation="vertical"
+			aria-label="Ширина чата. Стрелки влево и вправо меняют ширину, двойной щелчок сбрасывает."
+			tabindex="0"
+			[attr.aria-valuenow]="layout.effectiveWidth()"
+			(pointerdown)="onHandleDown($event)"
+			(pointermove)="onHandleMove($event)"
+			(pointerup)="onHandleUp($event)"
+			(pointercancel)="onHandleUp($event)"
+			(dblclick)="layout.resetWidth()"
+			(keydown)="onHandleKey($event)"
+		></div>
+	}
+
+	<header class="chat-header">
+		<div class="tab">CHAT</div>
+		<div class="actions">
+			<button
+				type="button"
+				class="icon-btn"
+				title="Новый диалог"
+				aria-label="Новый диалог"
+				(click)="newChat()"
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+					aria-hidden="true"
+				>
+					<path d="M8 3v10M3 8h10" />
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="icon-btn"
+				title="История диалогов"
+				aria-label="История диалогов"
+				[attr.aria-expanded]="historyOpen()"
+				(click)="toggleHistory()"
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M4 6l4 4 4-4" />
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="icon-btn"
+				[title]="layout.maximized() ? 'Свернуть' : 'Развернуть на весь экран'"
+				[attr.aria-label]="layout.maximized() ? 'Свернуть' : 'Развернуть на весь экран'"
+				(click)="layout.toggleMaximize()"
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					@if (layout.maximized()) {
+						<path d="M6 2v4H2M10 14v-4h4M14 6h-4V2M2 10h4v4" />
+					} @else {
+						<path d="M2 6V2h4M14 10v4h-4M10 2h4v4M6 14H2v-4" />
+					}
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="icon-btn"
+				title="Закрыть (Ctrl+Alt+B)"
+				aria-label="Закрыть чат"
+				(click)="layout.close()"
+			>
+				<svg
+					viewBox="0 0 16 16"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+					aria-hidden="true"
+				>
+					<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+				</svg>
+			</button>
+		</div>
+
+		@if (historyOpen()) {
+			<div class="history" role="menu">
+				@for (item of chat.conversations(); track item.id) {
+					<div class="history-row" [class.current]="item.id === chat.conversationId()">
+						<button
+							type="button"
+							class="history-open"
+							role="menuitem"
+							(click)="openConversation(item.id)"
+						>
+							<span class="history-title">{{ item.title }}</span>
+							<span class="history-date"
+								>{{ formatDate(item.updatedAt) }} · {{ item.messageCount }}</span
+							>
+						</button>
+						<button
+							type="button"
+							class="icon-btn"
+							title="Удалить диалог"
+							aria-label="Удалить диалог"
+							(click)="chat.remove(item.id)"
+						>
+							<svg
+								viewBox="0 0 16 16"
+								width="14"
+								height="14"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.4"
+								stroke-linecap="round"
+								aria-hidden="true"
+							>
+								<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+							</svg>
+						</button>
+					</div>
+				} @empty {
+					<p class="history-empty">Пока нет сохранённых диалогов.</p>
+				}
+			</div>
+		}
+	</header>
+
+	<div class="messages" #list aria-live="polite">
+		@if (chat.messages().length === 0) {
+			<div class="empty">
+				@if (chat.loadingHistory()) {
+					<p class="empty-hint">Загрузка истории…</p>
+				} @else {
+					<svg
+						class="empty-icon"
+						viewBox="0 0 48 48"
+						width="44"
+						height="44"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path
+							d="M8 10h26a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H20l-8 7v-7H8a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"
+						/>
+						<path
+							d="M38 4l1.2 3.3L42.5 8.5l-3.3 1.2L38 13l-1.2-3.3L33.5 8.5l3.3-1.2z"
+						/>
+					</svg>
+					<h2 class="empty-title">Спросите {{ chat.agentName() }}</h2>
+					<p class="empty-hint">
+						Я знаю студентов из системы и умею искать объявления в переписке Telegram.
+						Введите <kbd>/</kbd>, чтобы увидеть команды.
+					</p>
+					<div class="examples">
+						<button
+							type="button"
+							(click)="useCommand('Сколько студентов живёт в общежитии 2?')"
+						>
+							Сколько студентов живёт в общежитии 2?
+						</button>
+						<button
+							type="button"
+							(click)="useCommand('/rag сколько стоит детская коляска?')"
+						>
+							/rag сколько стоит детская коляска?
+						</button>
+						<button type="button" (click)="useCommand('/idiot 3 красных шара прыгают')">
+							/idiot 3 красных шара прыгают
+						</button>
+					</div>
+				}
+			</div>
+		}
+
+		@for (message of chat.messages(); track message.key) {
+			<article
+				class="message"
+				[class.user]="message.role === 'user'"
+				[class.assistant]="message.role === 'assistant'"
+				[class.failed]="message.error"
+			>
+				@if (message.role === 'assistant') {
+					<div class="who">
+						{{ chat.agentName() }}
+						@if (message.ephemeral) {
+							<span
+								class="chip"
+								title="Этот обмен не сохраняется и не попадёт в контекст следующих вопросов"
+								>без памяти</span
+							>
+						}
+						@if (message.ragStatus && message.ragStatus !== 'full') {
+							<span class="chip warn">{{ statusLabel(message.ragStatus) }}</span>
+						}
+					</div>
+				}
+
+				@if (message.tools.length > 0) {
+					<ul class="tools" aria-label="Обращения к данным">
+						@for (tool of message.tools; track tool.id) {
+							<li
+								class="tool"
+								[class.running]="tool.state === 'running'"
+								[class.error]="tool.state === 'error'"
+								[title]="tool.summary"
+							>
+								<span class="tool-state" aria-hidden="true">{{
+									tool.state === 'running' ? '…' : tool.state === 'ok' ? '✓' : '!'
+								}}</span>
+								<code>{{ tool.name }}</code>
+								@if (tool.summary) {
+									<span class="tool-summary">{{ tool.summary }}</span>
+								}
+							</li>
+						}
+					</ul>
+				}
+
+				@if (message.content) {
+					<div class="text">{{ message.content }}</div>
+				} @else if (message.pending) {
+					<div class="typing">
+						<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+						{{ chat.status() || 'Думаю…' }}
+					</div>
+				}
+
+				@if (message.scene) {
+					<div class="scene-card">
+						<app-scene-view [scene]="message.scene" [compact]="true" />
+						<a class="scene-link" routerLink="/playground">Открыть в Playground</a>
+					</div>
+				}
+
+				@if (message.sources.length > 0) {
+					<app-source-list
+						[sources]="message.sources"
+						[kind]="message.sourcesKind"
+						[compact]="true"
+					/>
+				}
+			</article>
+		}
+	</div>
+
+	<form class="composer" (submit)="$event.preventDefault(); submit()">
+		@if (suggestions().length > 0) {
+			<ul class="slash-menu" role="listbox" aria-label="Команды">
+				@for (command of suggestions(); track command.name; let index = $index) {
+					<li
+						role="option"
+						[attr.aria-selected]="index === highlighted()"
+						[class.active]="index === highlighted()"
+						(mousedown)="$event.preventDefault(); pick(command)"
+					>
+						<code>{{ command.usage }}</code>
+						<span>{{ command.description }}</span>
+					</li>
+				}
+			</ul>
+		}
+		<textarea
+			#field
+			class="field"
+			rows="1"
+			maxlength="4000"
+			autocomplete="off"
+			spellcheck="false"
+			[placeholder]="placeholder()"
+			[attr.aria-label]="'Сообщение для ' + chat.agentName()"
+			(input)="onInput($event)"
+			(keydown)="onKeydown($event)"
+		></textarea>
+		<div class="composer-bar">
+			<span class="composer-hint">Enter — отправить, Shift+Enter — новая строка</span>
+			@if (chat.streaming()) {
+				<button
+					type="button"
+					class="send stop"
+					title="Остановить"
+					aria-label="Остановить"
+					(click)="chat.stop()"
+				>
+					<svg
+						viewBox="0 0 16 16"
+						width="14"
+						height="14"
+						fill="currentColor"
+						aria-hidden="true"
+					>
+						<rect x="3" y="3" width="10" height="10" rx="1.5" />
+					</svg>
+				</button>
+			} @else {
+				<button
+					type="submit"
+					class="send"
+					title="Отправить"
+					aria-label="Отправить"
+					[disabled]="draft().trim() === ''"
+				>
+					<svg
+						viewBox="0 0 16 16"
+						width="14"
+						height="14"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M2.5 8h10M8.5 3.5L13 8l-4.5 4.5" />
+					</svg>
+				</button>
+			}
+		</div>
+	</form>
+</aside>

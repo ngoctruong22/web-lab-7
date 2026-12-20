@@ -39,6 +39,14 @@ Nginx publishes the application frontend and routes:
 
 Node.js HTTP signaling remains on the private Docker network. Browser ICE, DTLS and SCTP traffic uses separate UDP transport on ports `56000-56010`; Nginx does not carry UDP WebRTC traffic.
 
+## Lab 7 — RAG over a Telegram chat, assistant and playground
+
+The Node.js service also hosts the Lab 7 module (`node-backend/src/ai`): background indexing of a Telegram chat
+(queue, embeddings, vector store, WebSocket progress), question answering with cited source messages, a chat assistant
+(**Stupid**) whose read-only tools run with the caller's own access token, and an animation playground.
+Nginx additionally routes `/api/rag`, `/api/assistant`, `/api/playground` and `/ws/` to Node.js.
+Start the vector database and local models with `COMPOSE_PROFILES=ai`. Documentation: [`docs/lab7`](docs/lab7/README.md).
+
 ## Docker Compose startup
 
 Copy the safe example environment file:

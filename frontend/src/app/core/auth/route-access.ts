@@ -35,6 +35,8 @@ const RULES: readonly Rule[] = [
 	},
 	{ matches: (path) => path === '/students' || path.startsWith('/students/'), guard: 'auth' },
 	{ matches: (path) => path === '/profile', guard: 'auth' },
+	// Lab 7: RAG over the Telegram chat and the animation playground (any signed-in user)
+	{ matches: (path) => path === '/rag' || path === '/playground', guard: 'auth' },
 ];
 
 /** "/students/?a=1#x" -> { path: "/students", full: "/students/?a=1" } */

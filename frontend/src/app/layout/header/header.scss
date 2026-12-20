@@ -105,3 +105,47 @@
 		}
 	}
 }
+
+.header-nav {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 16px;
+
+	a {
+		padding: 6px 12px;
+		border-radius: 6px;
+		color: var(--theme-text-color, var(--color-typography));
+		text-decoration: none;
+		font-size: 14px;
+		font-weight: 600;
+
+		&:hover {
+			background: rgba(128, 128, 128, 0.15);
+		}
+
+		&.active {
+			background: var(--color-blue-light);
+			color: var(--color-primary);
+		}
+	}
+}
+
+/* the filled right pane of the icon says "the chat is open" */
+.chat-toggle.active {
+	border-color: var(--color-primary);
+	color: var(--color-primary);
+}
+
+@media (max-width: 860px) {
+	.header-container {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.header-nav {
+		order: 3;
+		width: 100%;
+		margin: 0;
+	}
+}

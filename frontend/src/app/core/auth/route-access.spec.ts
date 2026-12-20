@@ -116,3 +116,20 @@ describe('safeRedirectTarget', () => {
 		expect(safeRedirectTarget('//x', '/profile')).toBe('/profile');
 	});
 });
+
+describe('evaluateAccess: Lab 7 pages', () => {
+	it('sends a guest from /rag and /playground to the login page and back', () => {
+		expect(evaluateAccess('/rag', null)).toEqual(redirect('/login?redirect=%2Frag'));
+		expect(evaluateAccess('/playground', null)).toEqual(
+			redirect('/login?redirect=%2Fplayground'),
+		);
+		expect(evaluateAccess('/rag/', null)).toEqual(redirect('/login?redirect=%2Frag%2F'));
+	});
+
+	it('lets every signed-in role open them', () => {
+		for (const role of ['USER', 'ADMIN'] as const) {
+			expect(evaluateAccess('/rag', role)).toEqual({ allowed: true });
+			expect(evaluateAccess('/playground', role)).toEqual({ allowed: true });
+		}
+	});
+});

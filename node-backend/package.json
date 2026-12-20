@@ -1,18 +1,20 @@
 {
-  "name": "node-backend",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=24 <25"
-  },
-  "scripts": {
-    "start": "node --env-file=../.env.local src/server.js",
-    "test": "node --test",
-    "test:webrtc": "node interop-browser.manual.js",
-    "test:webrtc:browser": "node webrtc-browser.manual.js"
-  },
-  "dependencies": {
-    "werift": "^0.29.2"
-  }
+	"name": "node-backend",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=24 <25"
+	},
+	"scripts": {
+		"start": "node --env-file=../.env.local src/server.js",
+		"test": "node --test",
+		"test:webrtc": "node interop-browser.manual.js",
+		"test:webrtc:browser": "node webrtc-browser.manual.js",
+		"check:chat-data": "node scripts/check-chat-data.js"
+	},
+	"dependencies": {
+		"werift": "^0.29.2",
+		"ws": "^8.23.4"
+	}
 }

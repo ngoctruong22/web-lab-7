@@ -1,0 +1,359 @@
+<div class="rag">
+	<header class="page-head">
+		<div>
+			<h1>RAG по Telegram-чату</h1>
+			<p class="subtitle">
+				Вопрос об объявлениях → семантический поиск по фрагментам переписки → ответ языковой
+				модели со ссылками на сообщения.
+			</p>
+		</div>
+	</header>
+
+	@if (statusError(); as error) {
+		<p class="banner bad" role="alert">{{ error }}</p>
+	}
+
+	<!-- ============ index ============ -->
+	<section class="card" aria-labelledby="index-title">
+		<div class="card-head">
+			<h2 id="index-title">Индекс</h2>
+			@if (status(); as s) {
+				<span class="chip" [class.ok]="s.index.ready">{{
+					s.index.ready ? 'готов' : 'пуст'
+				}}</span>
+			}
+		</div>
+
+		@if (status(); as s) {
+			<dl class="facts">
+				<div>
+					<dt>Чат</dt>
+					<dd>
+						@if (s.dataset.ok) {
+							{{ s.dataset.title }} · {{ s.dataset.messageCount }} сообщ.
+						} @else {
+							<span class="bad-text">данные недоступны: {{ s.dataset.error }}</span>
+						}
+					</dd>
+				</div>
+				@if (s.dataset.ok && s.dataset.period) {
+					<div>
+						<dt>Период</dt>
+						<dd>
+							{{ s.dataset.period.from | date: 'dd.MM.yyyy' }} —
+							{{ s.dataset.period.to | date: 'dd.MM.yyyy' }}
+						</dd>
+					</div>
+				}
+				<div>
+					<dt>Фрагментов в индексе</dt>
+					<dd>{{ s.index.store.count }}</dd>
+				</div>
+				<div>
+					<dt>Хранилище</dt>
+					<dd>{{ s.index.store.kind }}</dd>
+				</div>
+				<div>
+					<dt>Эмбеддинги</dt>
+					<dd>
+						{{ s.index.embedding.model }}
+						@if (!s.index.embedding.semantic) {
+							<span
+								class="chip warn"
+								title="Упрощённый режим для тестов: ищет по словам, а не по смыслу"
+								>не семантические</span
+							>
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>Языковая модель</dt>
+					<dd>
+						{{ s.llm.model }}
+						<span
+							class="chip"
+							[class.ok]="s.llm.ok"
+							[class.bad]="!s.llm.ok"
+							[title]="s.llm.detail ?? ''"
+							>{{ s.llm.ok ? 'готова' : 'недоступна' }}</span
+						>
+					</dd>
+				</div>
+			</dl>
+
+			@if (!s.llm.ok && s.llm.detail) {
+				<p class="banner warn">{{ s.llm.detail }}</p>
+			}
+
+			@if (s.isAdmin) {
+				<div class="actions">
+					<button
+						type="button"
+						class="btn btn-primary"
+						[disabled]="starting()"
+						(click)="startIndexing('incremental')"
+					>
+						Индексировать
+					</button>
+					<button
+						type="button"
+						class="btn btn-secondary"
+						[disabled]="starting()"
+						(click)="startIndexing('rebuild')"
+						title="Пересоздать индекс с нуля"
+					>
+						Пересобрать
+					</button>
+					@if (jobActive()) {
+						<button type="button" class="btn btn-secondary" (click)="cancel()">
+							Отменить
+						</button>
+					}
+				</div>
+			} @else {
+				<p class="hint">Запускать индексацию может администратор.</p>
+			}
+			@if (actionError(); as error) {
+				<p class="banner bad" role="alert">{{ error }}</p>
+			}
+		} @else if (!statusError()) {
+			<p class="hint">Загрузка…</p>
+		}
+
+		@if (job(); as j) {
+			<div class="job" [class.failed]="j.state === 'failed'" aria-live="polite">
+				<div class="job-head">
+					<strong>{{ stageLabel(j) }}</strong>
+					<span
+						class="chip"
+						[class.ok]="j.state === 'completed'"
+						[class.bad]="j.state === 'failed'"
+						[class.warn]="j.state === 'cancelled'"
+						>{{ j.state }}</span
+					>
+					<code class="job-id" title="ID задачи">{{ j.id }}</code>
+				</div>
+
+				<div
+					class="bar"
+					role="progressbar"
+					aria-label="Ход индексации"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					[attr.aria-valuenow]="percent()"
+				>
+					<div
+						class="bar-fill"
+						[class.failed]="j.state === 'failed'"
+						[style.width.%]="percent()"
+					></div>
+				</div>
+
+				<p class="counts">
+					Сообщений: {{ j.progress.processedMessages }}
+					@if (j.progress.totalMessages) {
+						<span> / {{ j.progress.totalMessages }}</span>
+					}
+					· Фрагментов: {{ j.progress.processedChunks }}
+					@if (j.progress.totalChunks) {
+						<span> / {{ j.progress.totalChunks }}</span>
+					}
+					· {{ percent() }}%
+				</p>
+
+				@if (j.error; as error) {
+					<p class="banner bad" role="alert">
+						Индексация прервана на этапе «{{ error.stage }}»: {{ error.message }}
+					</p>
+				}
+
+				@if (j.result; as r) {
+					<dl class="facts result">
+						<div>
+							<dt>Сообщений</dt>
+							<dd>
+								загружено {{ r.messages.loaded }}, оставлено {{ r.messages.kept }},
+								отброшено {{ r.messages.droppedTotal }}
+								@if (dropped()) {
+									<span class="muted"> ({{ dropped() }})</span>
+								}
+							</dd>
+						</div>
+						<div>
+							<dt>Фрагментов</dt>
+							<dd>
+								{{ r.chunks.total }} (новых {{ r.chunks.embedded }}, без изменений
+								{{ r.chunks.skippedUnchanged }}, удалено устаревших
+								{{ r.chunks.removedStale }})
+							</dd>
+						</div>
+						<div>
+							<dt>Модель эмбеддингов</dt>
+							<dd>{{ r.embedding.model }}, {{ r.embedding.dimensions }} измер.</dd>
+						</div>
+						<div>
+							<dt>Хранилище</dt>
+							<dd>{{ r.store.kind }}, точек {{ r.store.points }}</dd>
+						</div>
+						<div>
+							<dt>Время</dt>
+							<dd>{{ seconds(r.durationMs) }}</dd>
+						</div>
+					</dl>
+				}
+			</div>
+			@if (connection().text) {
+				<p
+					class="conn"
+					[class.warn]="connection().tone === 'warn'"
+					[class.bad]="connection().tone === 'bad'"
+				>
+					{{ connection().text }}
+				</p>
+			}
+		}
+	</section>
+
+	<!-- ============ ask ============ -->
+	<section class="card" aria-labelledby="ask-title">
+		<h2 id="ask-title">Вопрос об объявлениях</h2>
+		<form class="ask" (submit)="$event.preventDefault(); ask()">
+			<textarea
+				class="question"
+				rows="2"
+				maxlength="500"
+				placeholder="Например: сколько стоит детская коляска?"
+				aria-label="Вопрос"
+				[value]="question()"
+				(input)="onQuestion($event)"
+				(keydown)="onKeydown($event)"
+			></textarea>
+			<button
+				type="submit"
+				class="btn btn-primary"
+				[disabled]="asking() || question().trim() === ''"
+			>
+				{{ asking() ? 'Ищу…' : 'Спросить' }}
+			</button>
+		</form>
+		<div class="examples">
+			@for (example of examples; track example) {
+				<button
+					type="button"
+					class="example"
+					[disabled]="asking()"
+					(click)="useExample(example)"
+				>
+					{{ example }}
+				</button>
+			}
+		</div>
+		@if (status() && !status()!.index.ready) {
+			<p class="hint">Индекс пуст: сначала нужна индексация.</p>
+		}
+
+		@if (askError(); as error) {
+			<p class="banner bad" role="alert">{{ error }}</p>
+		}
+
+		@if (asking()) {
+			<p class="hint" aria-live="polite">Ищу подходящие фрагменты и формирую ответ…</p>
+		}
+
+		@if (answer(); as a) {
+			<article class="answer" [attr.data-status]="a.status" aria-live="polite">
+				<div class="answer-head">
+					<span class="status" [attr.data-status]="a.status">{{ statusText(a) }}</span>
+					<span class="asked">«{{ asked() }}»</span>
+				</div>
+				<p class="answer-text">{{ a.answer }}</p>
+
+				@if (a.status === 'partial' && a.missing) {
+					<div class="missing">
+						<strong>Чего не хватает в переписке:</strong> {{ a.missing }}
+					</div>
+				}
+
+				<app-source-list [sources]="a.sources" kind="cited" />
+
+				<details class="trace">
+					<summary>Как получен ответ</summary>
+					<dl class="facts">
+						<div>
+							<dt>Модель</dt>
+							<dd>
+								{{ a.trace.llm?.model ?? 'не вызывалась' }}
+								@if (a.trace.llm) {
+									· попыток {{ a.trace.llm.attempts }}
+								}
+							</dd>
+						</div>
+						<div>
+							<dt>Фрагментов передано</dt>
+							<dd>
+								{{ a.trace.retrieval.selectedChunkIds.length }} ({{
+									a.trace.retrieval.contextChars
+								}}
+								симв.)
+							</dd>
+						</div>
+						<div>
+							<dt>Порог релевантности</dt>
+							<dd>
+								{{ a.trace.retrieval.minScore }}, отсечка
+								{{ a.trace.retrieval.relativeCutoff }} от лучшего
+							</dd>
+						</div>
+						<div>
+							<dt>Время</dt>
+							<dd>
+								эмбеддинг {{ seconds(a.trace.timings.embedMs) }}, поиск
+								{{ seconds(a.trace.timings.searchMs) }}, модель
+								{{ seconds(a.trace.timings.llmMs) }}
+							</dd>
+						</div>
+					</dl>
+					@if (a.trace.downgraded; as reason) {
+						<p class="banner warn">
+							Ответ понижен до «нет подтверждения»: {{ reason }}.
+						</p>
+					}
+					<table class="candidates">
+						<caption>
+							Найденные фрагменты (лучшие 10)
+						</caption>
+						<thead>
+							<tr>
+								<th>Фрагмент</th>
+								<th>Релевантность</th>
+								<th>Сообщения</th>
+								<th>В запросе</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (
+								candidate of a.trace.retrieval.candidates;
+								track candidate.chunkId
+							) {
+								<tr [class.picked]="isSelected(a, candidate.chunkId)">
+									<td>
+										<code>{{ shortId(candidate.chunkId) }}</code>
+									</td>
+									<td>{{ candidate.score }}</td>
+									<td>{{ candidate.messageIds.join(', ') }}</td>
+									<td>{{ isSelected(a, candidate.chunkId) ? 'да' : 'нет' }}</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+					@if (a.trace.llm?.rawOutput) {
+						<details class="raw">
+							<summary>Сырой ответ модели</summary>
+							<pre>{{ a.trace.llm?.rawOutput }}</pre>
+						</details>
+					}
+				</details>
+			</article>
+		}
+	</section>
+</div>

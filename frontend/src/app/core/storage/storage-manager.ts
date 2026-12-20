@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
 	/** The package containing the accessToken, refreshToken, user... */
 	AUTH_DATA: AUTH_COOKIE,
 	APP_THEME: 'user_theme_preference',
+	CHAT_LAYOUT: 'chat_sidebar_layout',
 } as const;
 
 /**
@@ -65,5 +66,22 @@ export class StorageManager {
 
 	getTheme(): string {
 		return this.publicStorage.get(STORAGE_KEYS.APP_THEME) || 'light';
+	}
+
+	/** Chat sidebar: open/closed and width, JSON. Browser only (the server renders it closed). */
+	saveChatLayout(layout: { open: boolean; width: number }): void {
+		this.publicStorage.set(STORAGE_KEYS.CHAT_LAYOUT, JSON.stringify(layout));
+	}
+
+	getChatLayout(): { open: boolean; width: number } | null {
+		const raw = this.publicStorage.get(STORAGE_KEYS.CHAT_LAYOUT);
+		if (!raw) return null;
+		try {
+			const value = JSON.parse(raw) as { open?: unknown; width?: unknown };
+			if (typeof value.open !== 'boolean' || typeof value.width !== 'number') return null;
+			return { open: value.open, width: value.width };
+		} catch {
+			return null;
+		}
 	}
 }

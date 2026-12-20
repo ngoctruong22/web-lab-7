@@ -1,11 +1,24 @@
-<div class="theme-frame-wrapper">
-	<app-theme-frame />
+<div class="workbench" [class.resizing]="layout.resizing()">
+	<div class="workbench-main">
+		<div class="theme-frame-wrapper">
+			<app-theme-frame />
 
-	<app-header />
+			<app-header />
 
-	<main class="main-content">
-		<router-outlet />
-	</main>
+			<main class="main-content">
+				<router-outlet />
+			</main>
+		</div>
+	</div>
+
+	<!-- Chat sidebar. Stays alive while hidden, so the conversation and a streamed answer are not lost. -->
+	@if (auth.isLoggedIn()) {
+		<app-chat-sidebar
+			class="workbench-side"
+			[class.open]="layout.open()"
+			[class.overlay]="layout.isMobile() || layout.maximized()"
+		/>
+	}
 </div>
 
 <!-- global overlays -->

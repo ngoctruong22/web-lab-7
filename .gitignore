@@ -56,3 +56,7 @@ Thumbs.db
 *.iml
 *.iws
 out/
+
+# Lab 7: the exported chat is personal data
+chat-data/*
+!chat-data/README.md

@@ -1,15 +1,16 @@
 import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS } from '../../core/auth/roles';
 import { AuthModalMode, AuthModalService } from '../../features/auth/auth-modal.service';
 import { AlertService } from '../../shared/ui/alert/alert.service';
 import { WebRtcService } from '../../core/webrtc/webrtc.service';
+import { ChatLayoutService } from '../../features/chat/chat-layout.service';
 
 /** Top bar: title, the profile icon and the login / registration / logout buttons. */
 @Component({
 	selector: 'app-header',
-	imports: [RouterLink],
+	imports: [RouterLink, RouterLinkActive],
 	templateUrl: './header.html',
 	styleUrl: './header.scss',
 })
@@ -19,6 +20,7 @@ export class Header {
 	private readonly alert = inject(AlertService);
 	private readonly router = inject(Router);
 	protected readonly realtime = inject(WebRtcService);
+	protected readonly chatLayout = inject(ChatLayoutService);
 
 	/** Tooltip of the profile icon: who is signed in. */
 	protected readonly profileTitle = computed(() => {
@@ -32,6 +34,11 @@ export class Header {
 		// Do not let the click reach the document: it would drop the table row selection.
 		event.stopPropagation();
 		this.authModal.open(mode);
+	}
+
+	protected toggleChat(event: Event): void {
+		event.stopPropagation(); // like the other header buttons: do not drop the table row selection
+		this.chatLayout.toggle();
 	}
 
 	protected async logout(): Promise<void> {
