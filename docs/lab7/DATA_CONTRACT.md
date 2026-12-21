@@ -93,9 +93,9 @@ For very large exports implement the interface directly with streaming instead o
 **b) A file.** Write one `NormalizedMessage` per line to a `.jsonl` file, optionally starting with
 `{"_meta":{"title":"ВЯЗЬМА БАРАХОЛКА","chatId":"vyazma-baraholka"}}`, and use `CHAT_DATA_PROVIDER=jsonl CHAT_DATA_PATH=...`.
 
-**c) Baseline adapter.** `CHAT_DATA_PROVIDER=telegram-export CHAT_DATA_PATH=result.json` reads Telegram Desktop's
-export directly. It proves the contract against the real export shape and lets the pipeline run
-end to end; replace it with your module when it is ready.
+**c) Telegram export module.** `CHAT_DATA_PROVIDER=telegram-export CHAT_DATA_PATH=result.json` reads Telegram Desktop's
+export directly: this is the module that processes the raw Telegram data (streaming reader, full field mapping,
+diagnostics). See `TELEGRAM_MODULE.md`. Implement `ChatDataProvider` yourself (a) or (b) only if you need something else.
 
 ## 4. Check your provider
 

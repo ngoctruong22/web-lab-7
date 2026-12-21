@@ -63,7 +63,7 @@ cd frontend;     npm ci; npm run dev             # Angular/Analog, порт 4200
 | Значение | Что нужно | Для чего |
 |---|---|---|
 | `mock` | — | разработка, тесты |
-| `telegram-export` | `CHAT_DATA_PATH` = `result.json` Telegram Desktop | базовый адаптер, чтобы запустить конвейер на настоящей выгрузке |
+| `telegram-export` | `CHAT_DATA_PATH` = `result.json` Telegram Desktop | модуль обработки сырых данных Telegram ([`TELEGRAM_MODULE.md`](TELEGRAM_MODULE.md)) |
 | `jsonl` | `CHAT_DATA_PATH` = файл, одно `NormalizedMessage` на строку | самый простой способ подключить любой экспортёр |
 | `module` | `CHAT_DATA_MODULE` = JS-файл с `createChatDataProvider(options)` | модуль обработки сырых данных, который делает напарник |
 
@@ -122,7 +122,7 @@ cd frontend;     npm ci; npm run dev             # Angular/Analog, порт 4200
 ## Тесты
 
 ```powershell
-cd node-backend; npm test         # 94 теста: контракт данных, очистка, чанкинг, хранилища, очередь, RAG, Playground, HTTP/SSE/WebSocket
+cd node-backend; npm test         # 115 тестов: контракт данных, очистка, чанкинг, хранилища, очередь, RAG, Playground, HTTP/SSE/WebSocket
 cd frontend;     npx vitest run   # throttle, парсер и рендерер сцены, SSE, WebSocket-клиент, чат, раскладка
 ```
 

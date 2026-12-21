@@ -237,7 +237,7 @@ The project only knows the `ChatDataProvider` interface; the module that turns r
 | `CHAT_DATA_PROVIDER` | Needs | Use |
 |---|---|---|
 | `mock` | nothing | synthetic 600-message flea-market chat (default) |
-| `telegram-export` | `CHAT_DATA_PATH` → Telegram Desktop `result.json` | baseline adapter, works out of the box |
+| `telegram-export` | `CHAT_DATA_PATH` → Telegram Desktop `result.json` | the Telegram data-processing module: streams the file, maps text, entities, media, polls, service events, reports problems ([details](docs/lab7/TELEGRAM_MODULE.md)) |
 | `jsonl` | `CHAT_DATA_PATH` → file, one `NormalizedMessage` per line | easiest way to plug in any exporter |
 | `module` | `CHAT_DATA_MODULE` → JS file exporting `createChatDataProvider(options)` | the dedicated data-processing module |
 
@@ -245,8 +245,13 @@ Check any source before indexing:
 
 ```bash
 cd node-backend
-CHAT_DATA_PROVIDER=jsonl CHAT_DATA_PATH=../chat-data/chat.jsonl npm run check:chat-data
+CHAT_DATA_PROVIDER=telegram-export CHAT_DATA_PATH=../chat-data/result.json npm run check:chat-data
 ```
+
+For a Telegram export the module's own warnings are printed too (media not exported, a `date` that disagrees with
+`date_unixtime`, skipped messages...). `npm run telegram:convert -- result.json chat.jsonl` writes the normalized messages
+as `.jsonl` so you can inspect them. Time zone, date source, strict mode and the chat to read from a whole-account export
+are set with `TELEGRAM_UTC_OFFSET_MINUTES`, `TELEGRAM_DATE_SOURCE`, `TELEGRAM_STRICT`, `TELEGRAM_CHAT`.
 
 It validates every message against the contract and prints the period, the counts, what cleaning would drop and the
 number of chunks. Full contract, field rules and a mock example: [`docs/lab7/DATA_CONTRACT.md`](docs/lab7/DATA_CONTRACT.md).
@@ -272,6 +277,7 @@ Lab 7 (all optional, with defaults):
 | `VECTOR_STORE` | `qdrant` (Docker) / `local` | `qdrant` or `local` (files in the data dir) |
 | `QDRANT_URL`, `QDRANT_COLLECTION`, `QDRANT_API_KEY` | `http://qdrant:6333`, `telegram_chat`, — | Qdrant connection |
 | `CHAT_DATA_PROVIDER`, `CHAT_DATA_PATH`, `CHAT_DATA_MODULE` | `mock`, —, — | where the chat comes from |
+| `TELEGRAM_UTC_OFFSET_MINUTES`, `TELEGRAM_DATE_SOURCE`, `TELEGRAM_STRICT`, `TELEGRAM_CHAT` | `0`, `unixtime`, `false`, — | Telegram export: UTC offset for messages without `date_unixtime`, which date to trust, stop on the first bad message, chat of a whole-account export |
 | `CHAT_ID`, `CHAT_TITLE` | `vyazma-baraholka`, `ВЯЗЬМА БАРАХОЛКА` | chat identity |
 | `CHUNK_MAX_CHARS`, `CHUNK_BURST_MINUTES` | `900`, `3` | chunk size limit; merge window for one author's consecutive messages |
 | `RAG_TOP_K` | `6` | fragments passed to the model |
@@ -322,7 +328,7 @@ All routes require `Authorization: Bearer <access token>` (through Nginx the pre
 ## Tests
 
 ```bash
-cd node-backend && npm test        # 94 tests: data contract, cleaning, chunking, vector stores, queue, RAG, tools, HTTP, WebSocket
+cd node-backend && npm test        # 115 tests: data contract, cleaning, chunking, vector stores, queue, RAG, tools, HTTP, WebSocket
 cd frontend && npm ci && npm test  # Vitest
 cd frontend && npx tsc --noEmit -p tsconfig.app.json && npm run build
 ```
@@ -383,5 +389,6 @@ Spring Boot, SQLite, Node.js, Nginx routing, WebRTC and all Lab 7 features requi
 * [`docs/lab7/README.md`](docs/lab7/README.md) — Lab 7 guide (Russian)
 * [`docs/lab7/ARCHITECTURE.md`](docs/lab7/ARCHITECTURE.md) — diagram, design decisions, what each module does
 * [`docs/lab7/DATA_CONTRACT.md`](docs/lab7/DATA_CONTRACT.md) — the interface for the Telegram data module
+* [`docs/lab7/TELEGRAM_MODULE.md`](docs/lab7/TELEGRAM_MODULE.md) — the module that processes the raw Telegram export
 * [`docs/lab7/REPORT.md`](docs/lab7/REPORT.md) — report draft and answers to the control questions
 * [`node-backend/README.md`](node-backend/README.md), [`frontend/README.md`](frontend/README.md), [`chat-data/README.md`](chat-data/README.md)

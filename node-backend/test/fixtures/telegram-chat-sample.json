@@ -1,0 +1,250 @@
+{
+ "name": "Dự Án Bot & AI 2026",
+ "type": "private_supergroup",
+ "id": 2026888999,
+ "messages": [
+  {
+   "id": 1,
+   "type": "service",
+   "date": "2026-12-20T08:00:00",
+   "date_unixtime": "1766206800",
+   "actor": "Hoàng Nam",
+   "actor_id": "user100000001",
+   "action": "create_group",
+   "title": "Dự Án Bot & AI 2026",
+   "members": [
+    "Hoàng Nam",
+    "Thu Hà",
+    "Tuấn Anh"
+   ],
+   "text": "",
+   "text_entities": []
+  },
+  {
+   "id": 2,
+   "type": "message",
+   "date": "2026-12-20T08:02:10",
+   "date_unixtime": "1766206930",
+   "from": "Hoàng Nam",
+   "from_id": "user100000001",
+   "text": "Mọi người kiểm tra lại schema của file export nhé.",
+   "text_entities": [
+    {
+     "type": "plain",
+     "text": "Mọi người kiểm tra lại schema của file export nhé."
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "message",
+   "date": "2026-12-20T08:05:00",
+   "date_unixtime": "1766207100",
+   "edited": "2026-12-20T08:06:15",
+   "edited_unixtime": "1766207175",
+   "from": "Thu Hà",
+   "from_id": "user100000002",
+   "reply_to_message_id": 2,
+   "text": [
+    "Đã check xong ",
+    {
+     "type": "mention",
+     "text": "@hoangnam"
+    },
+    ", phần ",
+    {
+     "type": "bold",
+     "text": "text_entities"
+    },
+    " chạy chuẩn với hàm ",
+    {
+     "type": "code",
+     "text": "parseMessages()"
+    },
+    ". Chi tiết xem tại ",
+    {
+     "type": "text_link",
+     "text": "tài liệu gốc",
+     "href": "https://telegram.org"
+    },
+    "."
+   ],
+   "text_entities": [
+    {
+     "type": "plain",
+     "text": "Đã check xong "
+    },
+    {
+     "type": "mention",
+     "text": "@hoangnam"
+    },
+    {
+     "type": "plain",
+     "text": ", phần "
+    },
+    {
+     "type": "bold",
+     "text": "text_entities"
+    },
+    {
+     "type": "plain",
+     "text": " chạy chuẩn với hàm "
+    },
+    {
+     "type": "code",
+     "text": "parseMessages()"
+    },
+    {
+     "type": "plain",
+     "text": ". Chi tiết xem tại "
+    },
+    {
+     "type": "text_link",
+     "text": "tài liệu gốc",
+     "href": "https://telegram.org"
+    },
+    {
+     "type": "plain",
+     "text": "."
+    }
+   ],
+   "reactions": [
+    {
+     "type": "emoji",
+     "count": 2,
+     "emoji": "🔥",
+     "recent": [
+      {
+       "from": "Hoàng Nam",
+       "from_id": "user100000001",
+       "date": "2026-12-20T08:07:00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "message",
+   "date": "2026-12-20T08:10:30",
+   "date_unixtime": "1766207430",
+   "from": "Tuấn Anh",
+   "from_id": "user100000003",
+   "forwarded_from": "Vietnam Tech Insider",
+   "photo": "photos/photo_1@20-12-2026_08-10-30.jpg",
+   "photo_file_size": 245890,
+   "width": 1920,
+   "height": 1080,
+   "text": "Mô hình luồng xử lý dữ liệu mới",
+   "text_entities": [
+    {
+     "type": "plain",
+     "text": "Mô hình luồng xử lý dữ liệu mới"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "message",
+   "date": "2026-12-20T08:12:00",
+   "date_unixtime": "1766207520",
+   "from": "Hoàng Nam",
+   "from_id": "user100000001",
+   "file": "voice_messages/audio_1@20-12-2026_08-12-00.ogg",
+   "file_size": 48210,
+   "media_type": "voice_message",
+   "mime_type": "audio/ogg",
+   "duration_seconds": 14,
+   "text": "",
+   "text_entities": []
+  },
+  {
+   "id": 6,
+   "type": "message",
+   "date": "2026-12-20T08:13:05",
+   "date_unixtime": "1766207585",
+   "from": "Thu Hà",
+   "from_id": "user100000002",
+   "file": "stickers/sticker.webp",
+   "thumbnail": "stickers/sticker.webp.jpg",
+   "media_type": "sticker",
+   "sticker_emoji": "👌",
+   "width": 512,
+   "height": 512,
+   "text": "",
+   "text_entities": []
+  },
+  {
+   "id": 7,
+   "type": "message",
+   "date": "2026-12-20T08:15:45",
+   "date_unixtime": "1766207745",
+   "from": "Tuấn Anh",
+   "from_id": "user100000003",
+   "file": "files/schema_v2.json",
+   "file_name": "schema_v2.json",
+   "file_size": 15400,
+   "mime_type": "application/json",
+   "text": "Gửi mọi người file cấu hình mẫu",
+   "text_entities": [
+    {
+     "type": "plain",
+     "text": "Gửi mọi người file cấu hình mẫu"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "message",
+   "date": "2026-12-20T08:20:00",
+   "date_unixtime": "1766208000",
+   "from": "Hoàng Nam",
+   "from_id": "user100000001",
+   "poll": {
+    "question": "Chốt thời gian deploy bản chính thức?",
+    "closed": false,
+    "total_voters": 3,
+    "answers": [
+     {
+      "text": "20:00 tối nay",
+      "voters": 2,
+      "chosen": true
+     },
+     {
+      "text": "09:00 sáng mai",
+      "voters": 1,
+      "chosen": false
+     }
+    ]
+   },
+   "text": "",
+   "text_entities": []
+  },
+  {
+   "id": 9,
+   "type": "message",
+   "date": "2026-12-20T08:25:10",
+   "date_unixtime": "1766208310",
+   "from": "Thu Hà",
+   "from_id": "user100000002",
+   "location_information": {
+    "latitude": 10.776889,
+    "longitude": 106.700806
+   },
+   "text": "",
+   "text_entities": []
+  },
+  {
+   "id": 10,
+   "type": "service",
+   "date": "2026-12-20T08:26:00",
+   "date_unixtime": "1766208360",
+   "actor": "Hoàng Nam",
+   "actor_id": "user100000001",
+   "action": "pin_message",
+   "message_id": 8,
+   "text": "",
+   "text_entities": []
+  }
+ ]
+}
