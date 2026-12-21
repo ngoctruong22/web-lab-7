@@ -110,6 +110,7 @@ export type SceneObject =
 
 export interface Scene {
 	title: string;
+	ttlMs?: number;
 	stage: { width: number; height: number; background: string };
 	objects: SceneObject[];
 }

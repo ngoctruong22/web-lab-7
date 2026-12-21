@@ -67,9 +67,20 @@ export class AiApi {
 		onEvent: (event: ChatEvent) => void,
 		signal?: AbortSignal,
 	): Promise<void> {
+		const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+		const h = typeof window !== 'undefined' ? window.innerHeight : 720;
+		const device = w < 768 ? 'mobile portrait' : 'desktop landscape';
+		let themeInfo = 'light theme';
+		if (typeof document !== 'undefined') {
+			const bg = getComputedStyle(document.body).backgroundColor || 'rgb(255, 255, 255)';
+			const nums = bg.match(/\d+/g)?.map(Number) ?? [];
+			const lum = (0.299 * (nums[0] ?? 255) + 0.587 * (nums[1] ?? 255) + 0.114 * (nums[2] ?? 255));
+			themeInfo = `${lum < 128 ? 'dark' : 'light'} theme (page bg: ${bg})`;
+		}
+		const viewportHint = `${device} ${w}x${h}, ${themeInfo}`;
 		return this.http.stream(
 			'/assistant/chat',
-			{ message, ...(conversationId ? { conversationId } : {}) },
+			{ message, viewportHint, ...(conversationId ? { conversationId } : {}) },
 			onEvent,
 			signal,
 		);

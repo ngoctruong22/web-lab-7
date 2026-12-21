@@ -22,6 +22,11 @@ export class PlaygroundService {
 	readonly error = signal<string | null>(null);
 	readonly busy = signal(false);
 
+	/** Full-screen overlay scene triggered by `/theme`. */
+	readonly overlayScene = signal<Scene | null>(null);
+	readonly overlayRevision = signal(0);
+	private overlayTimer: ReturnType<typeof setTimeout> | null = null;
+
 	/** Parses and shows a scene. Returns the parsed scene, or null (and sets `error`) if it is not acceptable. */
 	push(raw: unknown, origin: SceneOrigin): Scene | null {
 		const result = parseScene(raw);
@@ -54,9 +59,30 @@ export class PlaygroundService {
 		}
 	}
 
+	pushOverlay(raw: unknown): Scene | null {
+		const result = parseScene(raw);
+		if (!result.ok) {
+			this.error.set(`Сцена отклонена: ${result.errors.slice(0, 3).join('; ')}`);
+			return null;
+		}
+		if (this.overlayTimer) clearTimeout(this.overlayTimer);
+		this.overlayTimer = null;
+		this.error.set(null);
+		this.overlayScene.set(result.scene);
+		this.overlayRevision.update((value) => value + 1);
+		if (result.scene.ttlMs && result.scene.ttlMs > 0) {
+			this.overlayTimer = setTimeout(() => this.clearOverlay(), result.scene.ttlMs);
+		}
+		return result.scene;
+	}
+
 	clear(): void {
 		this.scene.set(null);
 		this.origin.set(null);
 		this.error.set(null);
+	}
+
+	clearOverlay(): void {
+		this.overlayScene.set(null);
 	}
 }

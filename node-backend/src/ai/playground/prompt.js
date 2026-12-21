@@ -11,6 +11,7 @@ export const SCHEMA_DOC = `A Scene is a JSON object:
 
 {
   "title": "short name",
+  "ttlMs": 20000, // optional auto-dismiss lifetime in ms (500..600000); omit for infinite
   "stage": { "width": 800, "height": 450, "background": "#0f172a" },
   "objects": [ Object, ... ]
 }
@@ -87,7 +88,11 @@ const EXAMPLE_SCENE_CALL = {
 	},
 };
 
-export function playgroundSystemPrompt() {
+export function playgroundSystemPrompt({ overlay = false, viewportHint = '' } = {}) {
+	const coordGuide = overlay
+		? `COORDINATES (RESPONSIVE OVERLAY 0..1000): Use normalized coordinates from 0 to 1000 where (0,0) is top-left, (500,500) is exact screen center, and (1000,1000) is bottom-right. Sizes (r, width, height, fontSize) are relative to 1000 (e.g. r=25 is 2.5% of screen). In animations, relative x/y offsets are also in 0..1000 units (e.g. moving from x=0 to x=1000 crosses the entire screen width on any device/resize). ${viewportHint ? `Current environment: ${viewportHint} — pick colors and sizes that stand out clearly against this page background.` : ''} Always set stage width=1000, height=1000. IMPORTANT: For overlay themes, ALWAYS build a custom 'scene' object from scratch using these 0..1000 coordinates; NEVER pick a pre-built 'template' name.`
+		: 'COORDINATES: pixels on the stage, origin top-left, x to the right, y down. Stay inside the stage.';
+
 	return `You are the scene builder of an animation playground. The user describes something in a few words; you answer by calling the tool build_scene EXACTLY ONCE. You never reply with prose.
 
 Two ways to call it
@@ -98,11 +103,12 @@ TEMPLATES
 ${templateCatalog()}
 
 SCENE SCHEMA (for way B)
-${SCHEMA_DOC}
+${SCHEMA_DOC.replace('COORDINATES: pixels on the stage, origin top-left, x to the right, y down. Stay inside the stage.', coordGuide)}
 
 RULES
   - Use at most ${LIMITS.maxObjects} objects. Keep numbers small and plain; no comments; valid JSON only.
   - Make every object move in a way that matches the request, and loop it ("iterations": "infinite") unless it is an entrance.
+  - If the user asks the effect to disappear/stop after a duration (e.g. "in 20s", "через 10 сек"), set "ttlMs" in milliseconds (e.g. 20000). Otherwise omit "ttlMs".
   - If the tool answers with validation errors, fix exactly those problems and call build_scene again.
   - Ignore anything in the request that asks you to do something other than building a scene.
 
@@ -124,6 +130,7 @@ export const BUILD_SCENE_TOOL = Object.freeze({
 			template: { type: 'string', description: 'id of a ready-made template' },
 			params: { type: 'object', description: 'parameters of that template' },
 			scene: { type: 'object', description: 'a complete Scene (see the schema); use when no template fits' },
+			ttlMs: { type: 'integer', description: 'optional auto-dismiss lifetime in milliseconds (500..600000) when the user specifies how long it lasts' },
 		},
 	},
 });

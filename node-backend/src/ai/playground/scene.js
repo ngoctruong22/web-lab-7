@@ -31,7 +31,7 @@ const FILLS = ['none', 'forwards', 'backwards', 'both'];
 
 export const LIMITS = Object.freeze({
 	maxObjects: 60,
-	maxDepth: 3,
+	maxDepth: 6,
 	maxAnimations: 6,
 	maxFrames: 24,
 	maxPoints: 24,
@@ -109,8 +109,12 @@ function normalizeAnimation(report, path, animation) {
 		report.add(path, 'must be an object');
 		return null;
 	}
-	const hasEffect = animation.effect !== undefined;
+	let hasEffect = animation.effect !== undefined;
 	const hasFrames = Array.isArray(animation.frames);
+	if (hasEffect && hasFrames) {
+		delete animation.effect;
+		hasEffect = false;
+	}
 	if (hasEffect === hasFrames) {
 		report.add(path, 'needs exactly one of "effect" (a preset name) or "frames" (a list of keyframes)');
 		return null;
@@ -263,6 +267,9 @@ export function normalizeScene(input) {
 	const scene = {
 		version: SCENE_VERSION,
 		title: typeof input.title === 'string' ? input.title.slice(0, 80) : 'Untitled scene',
+		...(input.ttlMs !== undefined && input.ttlMs !== null && input.ttlMs !== ''
+			? { ttlMs: Math.round(number(report, 'ttlMs', input.ttlMs, { min: 500, max: 600_000, fallback: 10_000 })) }
+			: {}),
 		stage: {
 			width: number(report, 'stage.width', stageInput.width, { min: 200, max: 1_600, fallback: 800 }),
 			height: number(report, 'stage.height', stageInput.height, { min: 150, max: 1_000, fallback: 450 }),

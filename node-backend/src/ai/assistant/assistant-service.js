@@ -66,7 +66,7 @@ export class AssistantService {
 	 *   meta, status, tool.start, tool.end, delta, retract, sources, playground, job, cleared, done
 	 * Errors are thrown (the HTTP layer turns them into an `error` event / status code).
 	 */
-	async *handle({ identity, java, message, conversationId, signal }) {
+	async *handle({ identity, java, message, conversationId, viewportHint = '', signal }) {
 		const text = typeof message === 'string' ? message.trim() : '';
 		if (text === '') throw new AssistantError('Message is empty');
 		if (text.length > MAX_MESSAGE_CHARS) throw new AssistantError(`Message is longer than ${MAX_MESSAGE_CHARS} characters`);
@@ -89,7 +89,7 @@ export class AssistantService {
 		}
 		yield { type: 'meta', conversationId: conversation?.id ?? conversationId ?? null, command: command?.name ?? null, persist };
 
-		const ctx = { identity, java, rag: this.rag, signal, sources: new Map() };
+		const ctx = { identity, java, rag: this.rag, viewportHint, signal, sources: new Map() };
 		let result;
 		for await (const event of this.#dispatch({ parsed, command, text, conversation, conversationId, ctx })) {
 			if (event.type === 'result') result = event;
@@ -124,7 +124,8 @@ export class AssistantService {
 			return;
 		}
 		switch (command.name) {
-			case 'idiot': yield* this.#playground(parsed.args, ctx); break;
+			case 'theme': yield* this.#theme(parsed.args, ctx); break;
+			case 'idiot': yield* this.#playground(parsed.args, ctx, { overlay: false }); break;
 			case 'templates': yield* this.#templates(); break;
 			case 'rag': yield* this.#rag(parsed.args, ctx); break;
 			case 'students': yield* this.#chat({ question: parsed.args, conversation, ctx, toolset: 'students' }); break;
@@ -265,11 +266,25 @@ export class AssistantService {
 	}
 
 	// ---- playground: stateless, never saved ---------------------------------------------------
-	async *#playground(prompt, ctx) {
+	async *#theme(prompt, ctx) {
+		if (['off', 'clear', 'stop'].includes(prompt.toLowerCase())) {
+			yield { type: 'theme.clear' };
+			yield* this.#say('Эффект экрана отключён.');
+			return;
+		}
+		yield* this.#playground(prompt, ctx, { overlay: true });
+	}
+
+	async *#playground(prompt, ctx, { overlay = false } = {}) {
 		yield { type: 'status', text: 'Собираю сцену…' };
-		const outcome = await this.playground.generate(prompt, { signal: ctx.signal });
-		yield { type: 'playground', scene: outcome.scene, source: outcome.source, template: outcome.template, notes: outcome.notes };
+		const outcome = overlay
+			? await this.playground.generateOverlay(prompt, { signal: ctx.signal, viewportHint: ctx.viewportHint })
+			: await this.playground.generate(prompt, { signal: ctx.signal });
+		yield { type: 'playground', overlay, scene: outcome.scene, source: outcome.source, template: outcome.template, notes: outcome.notes };
 		const origin = outcome.source === 'template' ? `шаблон «${outcome.template}»` : outcome.source === 'fallback' ? `запасной шаблон «${outcome.template}»` : 'собственная сцена модели';
-		yield* this.#say(`Сцена «${outcome.scene.title}» отправлена в playground (${origin}).`);
+		const title = outcome.scene?.title || 'Эффект';
+		yield* this.#say(overlay
+			? `Эффект «${title}» наложен поверх экрана (${origin}).`
+			: `Сцена «${title}» отправлена в playground (${origin}).`);
 	}
 }
