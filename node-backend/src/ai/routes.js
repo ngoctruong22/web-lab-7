@@ -169,6 +169,7 @@ export function createAiRoutes({ verifier, rag, queue, assistant, playground, hi
 				identity,
 				java: verifier.javaClientFor(request.verifiedToken),
 				message: body?.message,
+				viewportHint: typeof body?.viewportHint === 'string' ? body.viewportHint.slice(0, 120) : '',
 				conversationId: typeof body?.conversationId === 'string' && UUID.test(body.conversationId) ? body.conversationId : undefined,
 				signal,
 			});

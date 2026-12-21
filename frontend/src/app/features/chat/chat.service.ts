@@ -276,14 +276,19 @@ export class ChatService {
 				}));
 				break;
 			case 'playground': {
-				const scene = this.playground.push(event.scene, {
-					source: event.source as 'template' | 'scene' | 'fallback',
-					template: event.template,
-					notes: event.notes,
-				});
-				this.patch(key, (message) => ({ ...message, scene }));
+				const scene = event.overlay
+					? this.playground.pushOverlay(event.scene)
+					: this.playground.push(event.scene, {
+							source: event.source as 'template' | 'scene' | 'fallback',
+							template: event.template,
+							notes: event.notes,
+						});
+				if (!event.overlay) this.patch(key, (message) => ({ ...message, scene }));
 				break;
 			}
+			case 'theme.clear':
+				this.playground.clearOverlay();
+				break;
 			case 'cleared':
 				this.messages.update((list) => list.filter((message) => message.key === key));
 				break;

@@ -428,6 +428,9 @@ export function parseScene(input: unknown): ParseResult {
 	const stage = isRecord(input['stage']) ? input['stage'] : {};
 	const scene: Scene = {
 		title: typeof input['title'] === 'string' ? input['title'].slice(0, 80) : 'Untitled scene',
+		...(input['ttlMs'] !== undefined && input['ttlMs'] !== null && input['ttlMs'] !== ''
+			? { ttlMs: Math.round(num(report, 'ttlMs', input['ttlMs'], { min: 500, max: 600_000, fallback: 10_000 })) }
+			: {}),
 		stage: {
 			width: num(report, 'stage.width', stage['width'], {
 				min: 200,

@@ -7,6 +7,7 @@
  * Ordinary question/answer commands persist; playground and service commands do not.
  */
 export const COMMANDS = Object.freeze([
+	{ name: 'theme', usage: '/theme <описание|off>', description: 'Наложить анимированный эффект поверх всего экрана (off — убрать)', persist: false, needsArgs: true },
 	{ name: 'idiot', usage: '/idiot <описание>', description: 'Playground: нарисовать и оживить сцену (шаблон или схема), без памяти диалога', persist: false, needsArgs: true },
 	{ name: 'templates', usage: '/templates', description: 'Список готовых шаблонов playground', persist: false },
 	{ name: 'rag', usage: '/rag <вопрос>', description: 'Ответ строго по переписке Telegram-чата, с источниками', persist: true, needsArgs: true },

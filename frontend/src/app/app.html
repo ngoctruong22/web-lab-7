@@ -22,6 +22,25 @@
 </div>
 
 <!-- global overlays -->
+@if (playground.overlayScene(); as scene) {
+	<div class="playground-overlay" aria-live="polite">
+		<app-scene-view
+			class="playground-overlay-stage"
+			[scene]="scene"
+			[revision]="playground.overlayRevision()"
+			[cover]="true"
+		/>
+		<button
+			type="button"
+			class="playground-overlay-close"
+			title="Убрать эффект"
+			aria-label="Убрать эффект"
+			(click)="playground.clearOverlay()"
+		>
+			✕
+		</button>
+	</div>
+}
 @if (loading.isLoading()) {
 	<div class="nav-progress" role="progressbar" aria-label="Загрузка"></div>
 }

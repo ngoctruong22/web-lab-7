@@ -179,11 +179,13 @@ export type ChatEvent =
 	| { type: 'sources'; kind: 'cited' | 'retrieved'; items: SourceItem[] }
 	| {
 			type: 'playground';
+			overlay?: boolean;
 			scene: unknown;
 			source: string;
 			template: string | null;
 			notes: string[];
 	  }
+	| { type: 'theme.clear' }
 	| { type: 'job'; jobId: string }
 	| { type: 'cleared'; conversationId: string }
 	| { type: 'done'; saved: boolean; conversationId: string | null; title: string | null }

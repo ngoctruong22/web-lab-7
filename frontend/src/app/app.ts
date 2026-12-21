@@ -22,6 +22,8 @@ import { WelcomePigeon } from './theme/welcome-pigeon/welcome-pigeon';
 import { WebRtcService } from './core/webrtc/webrtc.service';
 import { ChatLayoutService } from './features/chat/chat-layout.service';
 import { ChatSidebar } from './features/chat/chat-sidebar/chat-sidebar';
+import { PlaygroundService } from './features/playground/playground.service';
+import { SceneView } from './features/playground/scene-view/scene-view';
 
 /** Application shell: themed page frame, header, the routed screen and the global overlays. */
 @Component({
@@ -35,6 +37,7 @@ import { ChatSidebar } from './features/chat/chat-sidebar/chat-sidebar';
 		AlertContainer,
 		WelcomePigeon,
 		ChatSidebar,
+		SceneView,
 	],
 	templateUrl: './app.html',
 	styleUrl: './app.scss',
@@ -45,6 +48,7 @@ export class App {
 	protected readonly loading = inject(LoadingService);
 	protected readonly auth = inject(AuthService);
 	protected readonly layout = inject(ChatLayoutService);
+	protected readonly playground = inject(PlaygroundService);
 	private readonly realtime = inject(WebRtcService);
 
 	/** Ctrl+Alt+B shows/hides the chat, the shortcut VS Code uses for its secondary side bar. */

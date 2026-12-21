@@ -25,7 +25,7 @@ export class OpenAiProvider {
 		}
 	}
 
-	async *chat({ messages, tools, format, signal, temperature, maxTokens }) {
+	async *chat({ messages, tools, format, signal, temperature, maxTokens, toolChoice }) {
 		const body = {
 			model: this.model,
 			messages: messages.map(toOpenAiMessage),
@@ -33,7 +33,10 @@ export class OpenAiProvider {
 			temperature: temperature ?? this.temperature,
 		};
 		if (maxTokens) body.max_tokens = maxTokens;
-		if (tools?.length) body.tools = tools.map((t) => ({ type: 'function', function: t }));
+		if (tools?.length) {
+			body.tools = tools.map((t) => ({ type: 'function', function: t }));
+			if (toolChoice) body.tool_choice = toolChoice;
+		}
 		if (format) {
 			body.response_format = typeof format === 'object'
 				? { type: 'json_schema', json_schema: { name: 'rag_answer', schema: format } }

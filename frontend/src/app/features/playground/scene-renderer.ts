@@ -17,18 +17,25 @@ export class SceneRenderer {
 	private speed = 1;
 	private root: SVGSVGElement | null = null;
 
-	render(svg: SVGSVGElement, scene: Scene): void {
+	render(svg: SVGSVGElement, scene: Scene, responsive = false): void {
 		this.destroy();
 		this.root = svg;
-		const { width, height, background } = scene.stage;
+		const rect = responsive ? svg.getBoundingClientRect() : null;
+		const width = responsive && rect && rect.width > 0 ? Math.round(rect.width) : scene.stage.width;
+		const height = responsive && rect && rect.height > 0 ? Math.round(rect.height) : scene.stage.height;
+		const sx = responsive ? width / scene.stage.width : 1;
+		const sy = responsive ? height / scene.stage.height : 1;
+		const sr = responsive ? Math.min(sx, sy) : 1;
+		const scaledScene = responsive ? scaleScene(scene, sx, sy, sr) : scene;
+
 		svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 		svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
 		const backdrop = svg.ownerDocument.createElementNS(SVG_NS, 'rect');
-		set(backdrop, { x: 0, y: 0, width, height, fill: background });
+		set(backdrop, { x: 0, y: 0, width, height, fill: scene.stage.background });
 		svg.append(backdrop);
 
-		for (const object of scene.objects) this.build(svg, object);
+		for (const object of scaledScene.objects) this.build(svg, object);
 		this.setSpeed(this.speed);
 	}
 
@@ -212,6 +219,37 @@ export function toTransform(frame: Frame): string {
 }
 
 /** Frames without an offset are spread evenly; offsets are made non-decreasing (WAAPI rejects unordered ones). */
+function scaleObject(obj: SceneObject, sx: number, sy: number, sr: number): SceneObject {
+	const base = {
+		...obj,
+		x: obj.x * sx,
+		y: obj.y * sy,
+		...(obj.pivot ? { pivot: { x: obj.pivot.x * sx, y: obj.pivot.y * sy } } : {}),
+		animations: obj.animations.map((anim) => ({
+			...anim,
+			frames: anim.frames.map((f) => ({
+				...f,
+				...(f.x !== undefined ? { x: f.x * sx } : {}),
+				...(f.y !== undefined ? { y: f.y * sy } : {}),
+			})),
+		})),
+	};
+	switch (obj.type) {
+		case 'circle': return { ...(base as typeof obj), r: obj.r * sr };
+		case 'ellipse': return { ...(base as typeof obj), rx: obj.rx * sr, ry: obj.ry * sr };
+		case 'rect': return { ...(base as typeof obj), width: obj.width * sr, height: obj.height * sr, radius: obj.radius * sr };
+		case 'line': return { ...(base as typeof obj), x2: obj.x2 * sx, y2: obj.y2 * sy };
+		case 'polygon': return { ...(base as typeof obj), points: obj.points.map(([px, py]) => [px * sx, py * sy] as [number, number]) };
+		case 'text': return { ...(base as typeof obj), fontSize: obj.fontSize * sr };
+		case 'group': return { ...(base as typeof obj), children: obj.children.map((c) => scaleObject(c, sx, sy, sr)) };
+		default: return base as SceneObject;
+	}
+}
+
+function scaleScene(scene: Scene, sx: number, sy: number, sr: number): Scene {
+	return { ...scene, objects: scene.objects.map((o) => scaleObject(o, sx, sy, sr)) };
+}
+
 export function frameOffsets(frames: Frame[]): number[] {
 	const last = Math.max(1, frames.length - 1);
 	let previous = 0;
