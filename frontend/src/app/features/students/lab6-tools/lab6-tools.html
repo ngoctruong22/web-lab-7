@@ -3,67 +3,140 @@
 		@if (currentMode === 'audit') {
 			<div class="lab6-audit-filter">
 				<label>
-					Действие
-					<select [value]="eventType()" (change)="setEventType($any($event.target).value); loadAudit()">
+					<span>Действие</span>
+					<select [value]="eventType()" (change)="setEventType($any($event.target).value)">
 						<option value="">Все</option>
-						<option value="STUDENT_CREATED">Создание</option>
-						<option value="STUDENT_UPDATED">Изменение</option>
-						<option value="STUDENT_DELETED">Удаление</option>
+						<option value="CREATE">Создание</option>
+						<option value="UPDATE">Изменение</option>
+						<option value="DELETE">Удаление</option>
 					</select>
 				</label>
+
 				<label>
-					ИСУ ID
+					<span>ИСУ ID</span>
 					<input
 						type="text"
-						inputmode="numeric"
+						placeholder="Введите ИСУ ID..."
 						[value]="studentId()"
 						(input)="setStudentId($any($event.target).value)"
 					/>
 				</label>
-				<button type="button" class="btn btn-primary" [disabled]="busy()" (click)="loadAudit()">Применить</button>
+
+				<button class="lab6-btn lab6-btn--primary" type="button" [disabled]="busy()" (click)="loadAudit()">
+					Применить
+				</button>
 			</div>
+
 			@if (busy()) {
-				<p>Загрузка журнала...</p>
+				<div class="lab6-empty-state">Загрузка журнала...</div>
 			} @else if (events().length === 0) {
-				<p>Записей не найдено.</p>
+				<div class="lab6-empty-state">Записей не найдено.</div>
 			} @else {
 				<div class="lab6-audit-list">
 					@for (event of events(); track event.eventId) {
-						<article class="lab6-audit-item">
-							<strong>{{ formatDate(event.occurredAt) }}</strong>
-							<span>{{ event.actor }} · {{ event.eventType }} · ИСУ ID: {{ event.studentId }}</span>
+						<div class="lab6-audit-item">
+							<div class="lab6-audit-meta">
+								<strong>{{ formatDate(event.occurredAt) }}</strong>
+								<span class="lab6-badge lab6-badge--{{ event.eventType.toLowerCase() }}">
+									{{ event.eventType }}
+								</span>
+								<span>{{ event.actor }} · ИСУ ID: {{ event.studentId }}</span>
+							</div>
 							<pre>{{ formatDetails(event) }}</pre>
-						</article>
+						</div>
 					}
 				</div>
 			}
-			<ng-container ngProjectAs="[modal-footer]">
-				<button type="button" class="btn btn-secondary" [disabled]="offset() === 0" (click)="pagePrevious()">Назад</button>
-				<span class="lab6-page-info">{{ offset() + 1 }}–{{ offset() + events().length }} из {{ total() }}</span>
-				<button type="button" class="btn btn-secondary" [disabled]="offset() + limit >= total()" (click)="pageNext()">Далее</button>
-			</ng-container>
+
+			<div class="lab6-pagination">
+				<div class="lab6-pagination-controls">
+					<button
+						class="lab6-btn lab6-btn--secondary"
+						type="button"
+						[disabled]="busy() || offset() === 0"
+						(click)="pagePrevious()"
+					>
+						← Назад
+					</button>
+
+					<span class="lab6-page-info">
+						{{ total() === 0 ? 0 : offset() + 1 }}–{{ offset() + events().length }} из {{ total() }}
+					</span>
+
+					<button
+						class="lab6-btn lab6-btn--secondary"
+						type="button"
+						[disabled]="busy() || offset() + limit >= total()"
+						(click)="pageNext()"
+					>
+						Далее →
+					</button>
+				</div>
+
+				<button class="lab6-btn lab6-btn--secondary" type="button" (click)="close()">
+					Закрыть
+				</button>
+			</div>
 		} @else if (currentMode === 'import') {
-			<p>Импорт вставляет только новые записи. Повторяющиеся ИСУ ID пропускаются с отчётом о частичном результате. Отмена не откатывает уже созданные записи.</p>
-			<input type="file" accept=".csv,text/csv" [disabled]="busy()" (change)="onImportFile($event)" />
-			@if (importProgress()) { <p>{{ importProgress() }}</p> }
-			@if (importResult()) { <p>{{ importResult() }}</p> }
-			@if (importErrors().length > 0) {
-				<ul>
-					@for (error of importErrors(); track $index) {
-						<li>{{ error }}</li>
-					}
-				</ul>
-			}
-			<ng-container ngProjectAs="[modal-footer]">
-				<button type="button" class="btn btn-danger" [disabled]="!busy()" (click)="cancelImport()">Отмена передачи</button>
-			</ng-container>
+			<div class="lab6-panel">
+				<p class="lab6-hint">
+					Импорт вставляет только новые записи. Повторяющиеся ИСУ ID пропускаются с отчётом о частичном результате.
+					Отмена не откатывает уже созданные записи.
+				</p>
+
+				<label class="lab6-file-upload" [class.is-disabled]="busy()">
+					<input type="file" accept=".csv" [disabled]="busy()" (change)="onImportFile($event)" />
+					<span>Выбрать CSV-файл (до 32 МиБ)</span>
+				</label>
+
+				@if (importProgress()) {
+					<div class="lab6-status-box lab6-status-box--info">{{ importProgress() }}</div>
+				}
+
+				@if (importResult()) {
+					<div class="lab6-status-box lab6-status-box--success">{{ importResult() }}</div>
+				}
+
+				@if (importErrors().length > 0) {
+					<ul class="lab6-error-list">
+						@for (error of importErrors(); track $index) {
+							<li>{{ error }}</li>
+						}
+					</ul>
+				}
+
+				<div class="lab6-actions">
+					<button class="lab6-btn lab6-btn--danger" type="button" [disabled]="!busy()" (click)="cancelImport()">
+						Отмена передачи
+					</button>
+					<button class="lab6-btn lab6-btn--secondary" type="button" (click)="close()">
+						Закрыть
+					</button>
+				</div>
+			</div>
 		} @else {
-			<p>Экспорт выполняется через установленные WebRTC-сообщения. Скачивание начнётся только после полной и корректной передачи файла.</p>
-			@if (exportProgress()) { <p>{{ exportProgress() }}</p> }
-			<ng-container ngProjectAs="[modal-footer]">
-				<button type="button" class="btn btn-primary" [disabled]="busy()" (click)="startExport()">Экспортировать CSV</button>
-				<button type="button" class="btn btn-danger" [disabled]="!busy()" (click)="cancelExport()">Отмена</button>
-			</ng-container>
+			<div class="lab6-panel">
+				<p class="lab6-hint">
+					Экспорт выполняется через установленные WebRTC-сообщения. Скачивание начнётся только после полной и
+					корректной передачи файла.
+				</p>
+
+				@if (exportProgress()) {
+					<div class="lab6-status-box lab6-status-box--info">{{ exportProgress() }}</div>
+				}
+
+				<div class="lab6-actions">
+					<button class="lab6-btn lab6-btn--primary" type="button" [disabled]="busy()" (click)="startExport()">
+						Экспортировать CSV
+					</button>
+					<button class="lab6-btn lab6-btn--danger" type="button" [disabled]="!busy()" (click)="cancelExport()">
+						Отмена
+					</button>
+					<button class="lab6-btn lab6-btn--secondary" type="button" (click)="close()">
+						Закрыть
+					</button>
+				</div>
+			</div>
 		}
 	</app-modal-shell>
 }
