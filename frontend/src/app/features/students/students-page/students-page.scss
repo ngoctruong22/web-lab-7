@@ -25,8 +25,72 @@
 }
 
 .action-buttons {
-	.btn + .btn {
-		margin-left: 4px;
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 6px;
+
+	.btn {
+		width: 100%;
+		padding-left: 10px;
+		padding-right: 10px;
+		justify-content: center;
+		white-space: nowrap;
+	}
+
+	.btn-audit {
+		background-color: #8b5cf6;
+		border-color: #8b5cf6;
+		color: #ffffff;
+
+		&:hover:not(:disabled) {
+			background-color: #7c3aed;
+		}
+	}
+
+	.btn-import {
+		background-color: #f59e0b;
+		border-color: #f59e0b;
+		color: #ffffff;
+
+		&:hover:not(:disabled) {
+			background-color: #d97706;
+		}
+	}
+
+	.btn-export {
+		background-color: #06b6d4;
+		border-color: #06b6d4;
+		color: #ffffff;
+
+		&:hover:not(:disabled) {
+			background-color: #0891b2;
+		}
+	}
+}
+
+@media (max-width: 1024px) {
+	.toolbar-section {
+		flex-direction: column;
+	}
+
+	.search-box,
+	.action-buttons {
+		width: 100%;
+	}
+
+	.action-buttons {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+}
+
+@media (max-width: 540px) {
+	.action-buttons {
+		grid-template-columns: 1fr;
+
+		.btn + .btn {
+			margin: 0;
+		}
 	}
 }
 
