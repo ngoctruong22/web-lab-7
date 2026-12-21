@@ -65,8 +65,8 @@ function readHttpUrl(env, name, defaultValue) {
 
 export function loadAiConfig(env = process.env) {
 	const dataDir = readString(env, 'AI_DATA_DIR', './data');
-	const llmProvider = readChoice(env, 'LLM_PROVIDER', 'ollama', ['ollama', 'mock']);
-	const embeddingProvider = readChoice(env, 'EMBEDDING_PROVIDER', 'ollama', ['ollama', 'hash']);
+	const llmProvider = readChoice(env, 'LLM_PROVIDER', 'ollama', ['ollama', 'openai', 'mock']);
+	const embeddingProvider = readChoice(env, 'EMBEDDING_PROVIDER', 'ollama', ['ollama', 'openai', 'hash']);
 
 	return Object.freeze({
 		enabled: readChoice(env, 'AI_ENABLED', 'true', ['true', 'false']) === 'true',
@@ -74,7 +74,7 @@ export function loadAiConfig(env = process.env) {
 
 		llm: Object.freeze({
 			provider: llmProvider,
-			baseUrl: readHttpUrl(env, 'OLLAMA_URL', 'http://127.0.0.1:11434'),
+			baseUrl: readHttpUrl(env, 'LLM_URL', readString(env, 'OLLAMA_URL', 'http://127.0.0.1:11434')),
 			model: readString(env, 'LLM_MODEL', 'qwen2.5:7b-instruct'),
 			temperature: readNumber(env, 'LLM_TEMPERATURE', 0.2, 0, 2),
 			numCtx: readInteger(env, 'LLM_NUM_CTX', 8192, 512, 131_072),
@@ -83,7 +83,7 @@ export function loadAiConfig(env = process.env) {
 
 		embeddings: Object.freeze({
 			provider: embeddingProvider,
-			baseUrl: readHttpUrl(env, 'OLLAMA_URL', 'http://127.0.0.1:11434'),
+			baseUrl: readHttpUrl(env, 'EMBEDDING_URL', readString(env, 'OLLAMA_URL', 'http://127.0.0.1:11434')),
 			// bge-m3: multilingual (Russian included), 1024 dimensions, no query/passage prefixes needed.
 			model: readString(env, 'EMBEDDING_MODEL', 'bge-m3'),
 			batchSize: readInteger(env, 'EMBED_BATCH_SIZE', 16, 1, 256),

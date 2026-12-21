@@ -1,11 +1,21 @@
 import { LlmError } from './errors.js';
 import { MockProvider } from './mock-provider.js';
 import { OllamaProvider } from './ollama-provider.js';
+import { OpenAiProvider } from './openai-provider.js';
 
-export { LlmError, MockProvider, OllamaProvider };
+export { LlmError, MockProvider, OllamaProvider, OpenAiProvider };
 
 export function createLlmProvider(config, { fetchImpl } = {}) {
 	if (config.provider === 'mock') return new MockProvider();
+	if (config.provider === 'openai') {
+		return new OpenAiProvider({
+			baseUrl: config.baseUrl,
+			model: config.model,
+			temperature: config.temperature,
+			timeoutMs: config.timeoutMs,
+			fetchImpl,
+		});
+	}
 	return new OllamaProvider({
 		baseUrl: config.baseUrl,
 		model: config.model,
