@@ -36,6 +36,13 @@ console.log(`period  : ${info.period ? `${info.period.from} .. ${info.period.to}
 console.log(`messages: ${info.messageCount} declared`);
 if (info.schemaVersion !== 1) problem(`describe().schemaVersion must be 1, got ${info.schemaVersion}`);
 
+const diagnostics = info.extra?.diagnostics;
+if (diagnostics) {
+	console.log(`source  : ${diagnostics.rawMessages ?? '?'} raw messages -> ${diagnostics.converted ?? '?'} converted, ${diagnostics.skipped ?? 0} skipped`);
+	for (const warning of diagnostics.warnings ?? []) console.log(`warning : ${warning}`);
+	for (const example of diagnostics.skippedExamples ?? []) console.log(`skipped : message ${example.id ?? '?'}: ${example.reason}`);
+}
+
 const messages = await collect(provider.messages()).catch(fatal);
 if (messages.length !== info.messageCount) problem(`describe().messageCount is ${info.messageCount} but messages() returned ${messages.length}`);
 

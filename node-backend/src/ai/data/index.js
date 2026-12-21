@@ -23,8 +23,18 @@ export async function createChatDataProvider(chatData) {
 		case 'jsonl':
 		case 'telegram-export': {
 			if (!chatData.path) throw new ChatDataContractError('CHAT_DATA_PATH is required for this provider');
-			const Provider = chatData.provider === 'jsonl' ? JsonlChatDataProvider : TelegramExportProvider;
-			return new Provider({ path: resolve(chatData.path), chatId: options.chatId, title: options.title });
+			if (chatData.provider === 'jsonl') {
+				return new JsonlChatDataProvider({ path: resolve(chatData.path), chatId: options.chatId, title: options.title });
+			}
+			return new TelegramExportProvider({
+				path: resolve(chatData.path),
+				chatId: options.chatId,
+				title: options.title,
+				utcOffsetMinutes: chatData.telegramUtcOffsetMinutes,
+				dateSource: chatData.telegramDateSource,
+				strict: chatData.telegramStrict,
+				chat: chatData.telegramChat || undefined,
+			});
 		}
 		case 'module': {
 			if (!chatData.modulePath) throw new ChatDataContractError('CHAT_DATA_MODULE is required for CHAT_DATA_PROVIDER=module');

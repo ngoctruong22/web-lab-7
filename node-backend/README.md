@@ -5,7 +5,7 @@ The native Node.js component of the project. It provides:
 * **Lab 6**: WebRTC signaling and DataChannel operations through Werift, internal audit ingestion and a persistent append-only NDJSON journal;
 * **Lab 7** (`src/ai`): RAG over a Telegram chat, the chat assistant with read-only student tools, the animation playground and the WebSocket that reports indexing progress.
 
-Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test it with `npm test` (94 tests, no Docker or model needed). See the repository `README.md` for the whole system and `docs/lab7/` for Lab 7 details.
+Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test it with `npm test` (115 tests, no Docker or model needed). See the repository `README.md` for the whole system and `docs/lab7/` for Lab 7 details.
 
 ## Lab 7 module (`src/ai`)
 
@@ -13,7 +13,8 @@ Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test i
 src/ai/
   config.js            environment -> settings (all optional, safe defaults)
   auth/                IdentityVerifier: every request is checked against Java with the caller's Bearer token
-  data/                chat data contract: ChatDataProvider / NormalizedMessage (+ .d.ts, JSON Schema), mock, JSONL, Telegram export adapter
+  data/                chat data contract: ChatDataProvider / NormalizedMessage (+ .d.ts, JSON Schema), mock, JSONL
+  data/telegram/       the Telegram data-processing module: streaming reader, message normalization, provider with diagnostics
   rag/                 cleaning, chunking, embeddings (Ollama, hash), vector stores (Qdrant, local), indexer, job queue, retrieval + answer verification
   llm/                 Ollama provider (streaming, tools, JSON output) and an offline mock
   assistant/           history store (one file per user), slash commands, read-only student tools, tool loop
@@ -53,7 +54,7 @@ Implement the `ChatDataProvider` interface (`src/ai/data/chat-data.d.ts`) and ei
 CHAT_DATA_PROVIDER=jsonl CHAT_DATA_PATH=../chat-data/chat.jsonl npm run check:chat-data
 ```
 
-See `docs/lab7/DATA_CONTRACT.md`.
+See `docs/lab7/DATA_CONTRACT.md`. For a Telegram Desktop `result.json` use `CHAT_DATA_PROVIDER=telegram-export` (see `docs/lab7/TELEGRAM_MODULE.md`); `npm run telegram:convert -- <result.json> <out.jsonl>` writes the normalized messages as `.jsonl`.
 
 ### Tests
 

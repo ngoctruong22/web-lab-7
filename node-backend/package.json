@@ -11,7 +11,8 @@
 		"test": "node --test",
 		"test:webrtc": "node interop-browser.manual.js",
 		"test:webrtc:browser": "node webrtc-browser.manual.js",
-		"check:chat-data": "node scripts/check-chat-data.js"
+		"check:chat-data": "node scripts/check-chat-data.js",
+		"telegram:convert": "node scripts/telegram-to-jsonl.js"
 	},
 	"dependencies": {
 		"werift": "^0.29.2",

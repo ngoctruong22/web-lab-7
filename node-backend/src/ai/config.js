@@ -21,6 +21,16 @@ function readInteger(env, name, defaultValue, minimum, maximum = Number.MAX_SAFE
 	return value;
 }
 
+function readSignedInteger(env, name, defaultValue, minimum, maximum) {
+	const raw = env[name];
+	if (raw === undefined || raw === '') return defaultValue;
+	const value = Number(raw);
+	if (!/^-?\d+$/.test(String(raw)) || value < minimum || value > maximum) {
+		throw new Error(`${name} must be an integer between ${minimum} and ${maximum}`);
+	}
+	return value;
+}
+
 function readNumber(env, name, defaultValue, minimum, maximum) {
 	const raw = env[name];
 	if (raw === undefined || raw === '') return defaultValue;
@@ -96,6 +106,11 @@ export function loadAiConfig(env = process.env) {
 			chatId: readString(env, 'CHAT_ID', 'vyazma-baraholka'),
 			chatTitle: readString(env, 'CHAT_TITLE', 'ВЯЗЬМА БАРАХОЛКА'),
 			mockMessages: readInteger(env, 'CHAT_MOCK_MESSAGES', 600, 10, 50_000),
+			// Telegram Desktop export (CHAT_DATA_PROVIDER=telegram-export), see docs/lab7/TELEGRAM_MODULE.md
+			telegramUtcOffsetMinutes: readSignedInteger(env, 'TELEGRAM_UTC_OFFSET_MINUTES', 0, -720, 840),
+			telegramDateSource: readChoice(env, 'TELEGRAM_DATE_SOURCE', 'unixtime', ['unixtime', 'date']),
+			telegramStrict: readChoice(env, 'TELEGRAM_STRICT', 'false', ['true', 'false']) === 'true',
+			telegramChat: readString(env, 'TELEGRAM_CHAT', ''),
 		}),
 
 		rag: Object.freeze({

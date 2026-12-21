@@ -96,6 +96,10 @@ services:
       - CHAT_DATA_PROVIDER=${CHAT_DATA_PROVIDER:-mock}
       - CHAT_DATA_PATH=${CHAT_DATA_PATH:-/app/chat-data/result.json}
       - CHAT_DATA_MODULE=${CHAT_DATA_MODULE:-}
+      - TELEGRAM_UTC_OFFSET_MINUTES=${TELEGRAM_UTC_OFFSET_MINUTES:-0}
+      - TELEGRAM_DATE_SOURCE=${TELEGRAM_DATE_SOURCE:-unixtime}
+      - TELEGRAM_STRICT=${TELEGRAM_STRICT:-false}
+      - TELEGRAM_CHAT=${TELEGRAM_CHAT:-}
       - CHAT_ID=${CHAT_ID:-vyazma-baraholka}
       - CHAT_TITLE=${CHAT_TITLE:-ВЯЗЬМА БАРАХОЛКА}
       - RAG_TOP_K=${RAG_TOP_K:-6}
