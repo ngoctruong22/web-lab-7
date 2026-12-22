@@ -1,165 +1,362 @@
 <div class="pg">
-	<header class="page-head">
-		<h1>Playground</h1>
-		<p class="subtitle">
-			Опишите сцену словами — модель соберёт её из шаблона или напишет по схеме, браузер
-			разберёт и запустит анимацию. То же делает команда <code>/idiot …</code> в чате.
-			Playground ничего не запоминает.
-		</p>
-	</header>
+  <header class="page-head">
+    <h1>Playground</h1>
+    <p class="subtitle">
+      Голосовой AI-ассистент (STS) и генератор SVG-сцен на экране ретро-телевизора.
+    </p>
+  </header>
 
-	<div class="studio">
-		<div class="studio-stage">
-			<div class="tv-antenna" aria-hidden="true"></div>
-			<section class="stage-card" aria-label="Сцена">
-				<app-scene-view
-					[scene]="playground.scene()"
-					[revision]="playground.revision()"
-					[speed]="speed()"
-				/>
-				@if (!playground.scene()) {
-					<p class="placeholder">Здесь появится сцена</p>
-				}
-			</section>
+  <div class="studio">
+    <div class="studio-stage">
+      <div class="tv-antenna" aria-hidden="true"></div>
 
-			<div class="toolbar">
-				<button
-					type="button"
-					class="btn btn-secondary"
-					[disabled]="!playground.scene()"
-					(click)="stage()?.toggle()"
-				>
-					{{ stage()?.playing() ? 'Пауза' : 'Играть' }}
-				</button>
-				<button
-					type="button"
-					class="btn btn-secondary"
-					[disabled]="!playground.scene()"
-					(click)="stage()?.restart()"
-				>
-					С начала
-				</button>
-				<label class="speed">
-					Скорость
-					<select [value]="speed()" (change)="onSpeed($event)">
-						@for (value of speeds; track value) {
-							<option [value]="value" [selected]="value === speed()">
-								{{ value }}×
-							</option>
-						}
-					</select>
-				</label>
-				<button
-					type="button"
-					class="btn btn-secondary"
-					[disabled]="!playground.scene()"
-					(click)="playground.clear()"
-				>
-					Очистить
-				</button>
-				@if (playground.scene(); as scene) {
-					<span class="meta">«{{ scene.title }}» · {{ originText() }}</span>
-				}
-			</div>
+      <div class="tv-channels">
+        <button
+          type="button"
+          class="ch-btn"
+          [class.active]="tvMode() === 'ai'"
+          (click)="setTvMode('ai')"
+        >
+          CH 01 · AI Ассистент (STS)
+        </button>
+        <button
+          type="button"
+          class="ch-btn"
+          [class.active]="tvMode() === 'scene'"
+          (click)="setTvMode('scene')"
+        >
+          CH 02 · SVG Сцена
+        </button>
+      </div>
 
-			@if (playground.origin()?.notes?.length) {
-				<ul class="notes">
-					@for (note of playground.origin()!.notes; track note) {
-						<li>{{ note }}</li>
-					}
-				</ul>
-			}
-		</div>
+      <section class="stage-card" aria-label="Сцена">
+        @if (tvMode() === 'ai') {
+          <div class="ai-stage" [attr.data-mood]="aiMood()">
+            <div class="ai-badge">
+              <span class="pulse-dot"></span>
+              <span>{{ aiStatusLabel() }}</span>
+            </div>
 
-		<div class="studio-sidebar">
-			<div class="control-box">
-				<form class="prompt" (submit)="$event.preventDefault(); run()">
-					<input
-						type="text"
-						class="prompt-input"
-						maxlength="400"
-						placeholder="Например: 3 красных шара прыгают"
-						aria-label="Описание сцены"
-						[value]="prompt()"
-						(input)="onPrompt($event)"
-					/>
-					<button
-						type="submit"
-						class="btn btn-primary"
-						[disabled]="playground.busy() || prompt().trim() === ''"
-					>
-						{{ playground.busy() ? 'Строю…' : 'Показать' }}
-					</button>
-				</form>
+            <svg
+              class="ai-avatar"
+              viewBox="0 0 320 220"
+              role="img"
+              aria-label="Персонаж AI-ассистента"
+            >
+              <defs>
+                <radialGradient id="aiAura" cx="50%" cy="45%" r="50%">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="headGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="100%" stop-color="#cbd5e1" />
+                </linearGradient>
+                <linearGradient id="visorGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#0f172a" />
+                  <stop offset="100%" stop-color="#1e293b" />
+                </linearGradient>
+              </defs>
 
-				<div class="examples">
-					@for (example of examples; track example) {
-						<button
-							type="button"
-							class="example"
-							[disabled]="playground.busy()"
-							(click)="run(example)"
-						>
-							{{ example }}
-						</button>
-					}
-				</div>
+              <circle class="aura" cx="160" cy="108" r="95" fill="url(#aiAura)" />
 
-				@if (playground.error(); as error) {
-					<p class="banner bad" role="alert">{{ error }}</p>
-				}
-			</div>
+              <g class="bot-body">
+                <path
+                  d="M112 182 C112 162, 208 162, 208 182 L216 218 L104 218 Z"
+                  fill="#334155"
+                  stroke="#475569"
+                  stroke-width="2"
+                />
+                <rect x="144" y="176" width="32" height="10" rx="5" class="chest-core" />
 
-			<details class="panel" [open]="!!playground.scene()">
-				<summary>JSON сцены</summary>
-				@if (sceneJson()) {
-					<button type="button" class="btn btn-secondary copy" (click)="copyJson()">
-						{{ copied() ? 'Скопировано' : 'Копировать' }}
-					</button>
-					<pre>{{ sceneJson() }}</pre>
-				} @else {
-					<p class="muted">Пока нет сцены.</p>
-				}
-			</details>
+                <line x1="160" y1="36" x2="160" y2="18" stroke="#94a3b8" stroke-width="3" />
+                <circle cx="160" cy="14" r="6" class="head-beacon" />
 
-			<details class="panel">
-				<summary>Своя сцена (вставить JSON)</summary>
-				<textarea
-					rows="8"
-					spellcheck="false"
-					placeholder='{&#10;  "objects": [&#10;    {&#10;      "type": "circle",&#10;      "x": 400,&#10;      "y": 225,&#10;      "r": 40,&#10;      "animations": [&#10;        { "effect": "pulse" }&#10;      ]&#10;    }&#10;  ]&#10;}'
-					aria-label="JSON сцены"
-					[value]="manualJson()"
-					(input)="onManual($event)"
-				></textarea>
-				<button
-					type="button"
-					class="btn btn-secondary"
-					[disabled]="manualJson().trim() === ''"
-					(click)="showManual()"
-				>
-					Показать
-				</button>
-				<p class="muted">Сцена проходит ту же проверку, что и сцена модели.</p>
-			</details>
+                <rect x="86" y="76" width="14" height="44" rx="7" class="ear-cup" />
+                <rect x="220" y="76" width="14" height="44" rx="7" class="ear-cup" />
 
-			<details class="panel">
-				<summary>Что знает модель: схема, эффекты и шаблоны</summary>
-				@if (info(); as i) {
-					<h3>Шаблоны</h3>
-					<ul class="templates">
-						@for (template of i.templates; track template.id) {
-							<li>
-								<code>{{ template.id }}</code> — {{ template.description }}
-							</li>
-						}
-					</ul>
-					<h3>Схема сцены</h3>
-					<pre>{{ i.schemaDoc }}</pre>
-				} @else {
-					<p class="muted">Загрузка…</p>
-				}
-			</details>
-		</div>
-	</div>
+                <rect
+                  x="98"
+                  y="36"
+                  width="124"
+                  height="118"
+                  rx="34"
+                  fill="url(#headGrad)"
+                  stroke="#94a3b8"
+                  stroke-width="2.5"
+                />
+
+                <rect
+                  x="110"
+                  y="52"
+                  width="100"
+                  height="84"
+                  rx="22"
+                  fill="url(#visorGrad)"
+                />
+
+                <g class="eyes">
+                  <ellipse class="eye" cx="138" cy="86" rx="9" ry="11" />
+                  <ellipse class="eye" cx="182" cy="86" rx="9" ry="11" />
+                  <circle cx="135" cy="82" r="3" fill="#ffffff" />
+                  <circle cx="179" cy="82" r="3" fill="#ffffff" />
+                </g>
+
+                <ellipse cx="124" cy="103" rx="7" ry="3.5" class="cheek" />
+                <ellipse cx="196" cy="103" rx="7" ry="3.5" class="cheek" />
+
+                <g class="mouth">
+                  @switch (mouthOpen()) {
+                    @case (0) {
+                      <path
+                        d="M148 112 Q160 120 172 112"
+                        fill="none"
+                        stroke="#38bdf8"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                      />
+                    }
+                    @case (1) {
+                      <ellipse
+                        cx="160"
+                        cy="114"
+                        rx="10"
+                        ry="4"
+                        fill="#38bdf8"
+                      />
+                    }
+                    @case (2) {
+                      <path
+                        d="M146 110 Q160 126 174 110 Q160 115 146 110 Z"
+                        fill="#38bdf8"
+                      />
+                    }
+                    @default {
+                      <ellipse
+                        cx="160"
+                        cy="115"
+                        rx="12"
+                        ry="8.5"
+                        fill="#0284c7"
+                        stroke="#38bdf8"
+                        stroke-width="2"
+                      />
+                      <ellipse cx="160" cy="119" rx="7" ry="3.5" fill="#f43f5e" />
+                    }
+                  }
+                </g>
+              </g>
+            </svg>
+
+            <div class="captions">
+              @if (userTranscript()) {
+                <div class="user-bubble">Вы: «{{ userTranscript() }}»</div>
+              }
+              <div class="ai-bubble">{{ aiSubtitle() }}</div>
+            </div>
+          </div>
+        } @else {
+          <app-scene-view
+            [scene]="playground.scene()"
+            [revision]="playground.revision()"
+            [speed]="speed()"
+          />
+          @if (!playground.scene()) {
+            <p class="placeholder">Здесь появится сцена</p>
+          }
+        }
+      </section>
+
+      @if (tvMode() === 'ai') {
+        <div class="toolbar">
+          <button
+            type="button"
+            class="btn btn-mic"
+            [class.active]="aiMood() === 'listening'"
+            [disabled]="aiBusy()"
+            (click)="toggleListening()"
+          >
+            {{ aiMood() === 'listening' ? 'Стоп запись' : 'Говорить (STS)' }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            (click)="toggleVoice()"
+          >
+            {{ voiceEnabled() ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ' }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="aiMood() !== 'speaking'"
+            (click)="stopSpeaking()"
+          >
+            Замолчать
+          </button>
+
+          <label class="speed">
+            Темп речи
+            <select [value]="speed()" (change)="onSpeed($event)">
+              @for (value of speeds; track value) {
+                <option [value]="value" [selected]="value === speed()">
+                  {{ value }}×
+                </option>
+              }
+            </select>
+          </label>
+        </div>
+      } @else {
+        <div class="toolbar">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="!playground.scene()"
+            (click)="stage()?.toggle()"
+          >
+            {{ stage()?.playing() ? 'Пауза' : 'Играть' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="!playground.scene()"
+            (click)="stage()?.restart()"
+          >
+            С начала
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="!playground.scene()"
+            (click)="playground.clear()"
+          >
+            Очистить
+          </button>
+          <label class="speed">
+            Скорость
+            <select [value]="speed()" (change)="onSpeed($event)">
+              @for (value of speeds; track value) {
+                <option [value]="value" [selected]="value === speed()">
+                  {{ value }}×
+                </option>
+              }
+            </select>
+          </label>
+          @if (playground.scene(); as scene) {
+            <span class="meta">«{{ scene.title }}» · {{ originText() }}</span>
+          }
+        </div>
+      }
+
+      @if (tvMode() === 'scene' && playground.origin()?.notes?.length) {
+        <ul class="notes">
+          @for (note of playground.origin()!.notes; track note) {
+            <li>{{ note }}</li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="studio-sidebar">
+      <div class="control-box">
+        <form class="prompt" (submit)="$event.preventDefault(); run()">
+          <input
+            type="text"
+            class="prompt-input"
+            maxlength="400"
+            [placeholder]="
+              tvMode() === 'ai'
+                ? 'Спросите ассистента или нажмите «Говорить»…'
+                : 'Например: 3 красных шара прыгают'
+            "
+            aria-label="Запрос"
+            [value]="prompt()"
+            (input)="onPrompt($event)"
+          />
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="playground.busy() || aiBusy() || prompt().trim() === ''"
+          >
+            {{
+              tvMode() === 'ai'
+                ? aiBusy()
+                  ? 'Думаю…'
+                  : 'Сказать'
+                : playground.busy()
+                  ? 'Строю…'
+                  : 'Показать'
+            }}
+          </button>
+        </form>
+
+        <div class="examples">
+          @for (example of tvMode() === 'ai' ? stsExamples : examples; track example) {
+            <button
+              type="button"
+              class="example"
+              [disabled]="playground.busy() || aiBusy()"
+              (click)="run(example)"
+            >
+              {{ example }}
+            </button>
+          }
+        </div>
+
+        @if (playground.error(); as error) {
+          <p class="banner bad" role="alert">{{ error }}</p>
+        }
+      </div>
+
+      <details class="panel" [open]="!!playground.scene()">
+        <summary>JSON сцены</summary>
+        @if (sceneJson()) {
+          <button type="button" class="btn btn-secondary copy" (click)="copyJson()">
+            {{ copied() ? 'Скопировано' : 'Копировать' }}
+          </button>
+          <pre>{{ sceneJson() }}</pre>
+        } @else {
+          <p class="muted">Пока нет сцены.</p>
+        }
+      </details>
+
+      <details class="panel">
+        <summary>Своя сцена (вставить JSON)</summary>
+        <textarea
+          rows="8"
+          spellcheck="false"
+          placeholder='{&#10;  "objects": [&#10;    {&#10;      "type": "circle",&#10;      "x": 400,&#10;      "y": 225,&#10;      "r": 40,&#10;      "animations": [&#10;        { "effect": "pulse" }&#10;      ]&#10;    }&#10;  ]&#10;}'
+          aria-label="JSON сцены"
+          [value]="manualJson()"
+          (input)="onManual($event)"
+        ></textarea>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="manualJson().trim() === ''"
+          (click)="showManual()"
+        >
+          Показать
+        </button>
+        <p class="muted">Сцена проходит ту же проверку, что и сцена модели.</p>
+      </details>
+
+      <details class="panel">
+        <summary>Что знает модель: схема, эффекты и шаблоны</summary>
+        @if (info(); as i) {
+          <h3>Шаблоны</h3>
+          <ul class="templates">
+            @for (template of i.templates; track template.id) {
+              <li>
+                <code>{{ template.id }}</code> — {{ template.description }}
+              </li>
+            }
+          </ul>
+          <h3>Схема сцены</h3>
+          <pre>{{ i.schemaDoc }}</pre>
+        } @else {
+          <p class="muted">Загрузка…</p>
+        }
+      </details>
+    </div>
+  </div>
 </div>
