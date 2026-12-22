@@ -39,9 +39,27 @@
 			Удаление
 		</button>
 		@if (auth.canManageStudents()) {
-			<button type="button" class="btn btn-audit" (click)="openLab6('audit')">Журнал действий</button>
-			<button type="button" class="btn btn-import" [disabled]="!auth.canManageStudents()" (click)="openLab6('import')">Импорт CSV</button>
-			<button type="button" class="btn btn-export" [disabled]="!auth.canManageStudents()" (click)="openLab6('export')">Экспорт CSV</button>
+			<button
+				type="button"
+				class="btn btn-audit"
+				(click)="openLab6('audit')"
+			>
+				Журнал действий
+			</button>
+			<button
+				type="button"
+				class="btn btn-import"
+				(click)="openLab6('import')"
+			>
+				Импорт CSV
+			</button>
+			<button
+				type="button"
+				class="btn btn-export"
+				(click)="openLab6('export')"
+			>
+				Экспорт CSV
+			</button>
 		}
 	</div>
 </section>

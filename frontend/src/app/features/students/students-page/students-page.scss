@@ -28,9 +28,11 @@
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
 	gap: 6px;
+	width: 100%;
 
 	.btn {
 		width: 100%;
+		min-width: 0;
 		padding-left: 10px;
 		padding-right: 10px;
 		justify-content: center;
