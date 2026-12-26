@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { AiApi } from '../../../core/ai/ai-api.service';
 import { StorageManager } from '../../../core/storage/storage-manager';
+import { UiActionService } from '../../../core/ui/ui-action.service';
 import { ChatEvent, PlaygroundInfo } from '../../../core/ai/ai.models';
 import { PlaygroundService } from '../playground.service';
 import { SceneView } from '../scene-view/scene-view';
@@ -51,6 +52,7 @@ export class PlaygroundPage implements OnDestroy {
   protected readonly playground = inject(PlaygroundService);
   private readonly api = inject(AiApi);
   private readonly storage = inject(StorageManager);
+  private readonly uiActions = inject(UiActionService);
 
   protected readonly stage = viewChild(SceneView);
   protected readonly examples = EXAMPLES;
@@ -304,6 +306,12 @@ export class PlaygroundPage implements OnDestroy {
             }
           }
           break;
+        case 'theme.clear':
+          this.playground.clearOverlay();
+          break;
+        case 'ui':
+          this.uiActions.run(event.action, event.args);
+          break;
         case 'cleared':
           this.conversationId = null;
           break;
@@ -314,7 +322,7 @@ export class PlaygroundPage implements OnDestroy {
     };
 
     try {
-      await this.api.chat(clean, this.conversationId, handleEvent, this.chatAbort.signal);
+      await this.api.chat(clean, this.conversationId, handleEvent, this.chatAbort.signal, { ...this.uiActions.snapshot() });
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
         streamError = err instanceof Error ? err.message : 'Сервис недоступен';
