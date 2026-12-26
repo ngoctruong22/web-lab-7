@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { AiApi } from '../../../core/ai/ai-api.service';
+import { StorageManager } from '../../../core/storage/storage-manager';
 import { ChatEvent, PlaygroundInfo } from '../../../core/ai/ai.models';
 import { PlaygroundService } from '../playground.service';
 import { SceneView } from '../scene-view/scene-view';
@@ -35,6 +36,10 @@ const SPEEDS = [0.25, 0.5, 1, 2, 3];
 export type TvMode = 'scene' | 'ai';
 export type AiMood = 'idle' | 'listening' | 'thinking' | 'speaking';
 
+const TTS_DEBUG = true;
+const VAD_THRESHOLD = 0.03; // tang neu AI tu ngat, giam neu kho ngat
+const ttsLog = (...a: unknown[]) => { if (TTS_DEBUG) console.log('[TTS]', ...a); };
+
 @Component({
   selector: 'app-playground-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +50,7 @@ export type AiMood = 'idle' | 'listening' | 'thinking' | 'speaking';
 export class PlaygroundPage implements OnDestroy {
   protected readonly playground = inject(PlaygroundService);
   private readonly api = inject(AiApi);
+  private readonly storage = inject(StorageManager);
 
   protected readonly stage = viewChild(SceneView);
   protected readonly examples = EXAMPLES;
@@ -67,9 +73,32 @@ export class PlaygroundPage implements OnDestroy {
   private conversationId: string | null = null;
   private chatAbort: AbortController | null = null;
   private recognition: any = null;
+  private destroyed = false;
+  private finishedSpeechRunId = -1;
+  private voiceHandshakeComplete = false;
+  private pendingPcmWrites = 0;
+  private pcmDecodeChain: Promise<void> = Promise.resolve();
+  private pcmRemainderByte: number | null = null;
+  private recognitionRestartTimer: ReturnType<typeof setTimeout> | null = null;
   private mouthTimer: ReturnType<typeof setInterval> | null = null;
   private demoSpeakTimer: ReturnType<typeof setTimeout> | null = null;
   private speechRunId = 0;
+  private voiceSocket: WebSocket | null = null;
+  private voiceReady = false;
+  private voiceReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private audioCtx: AudioContext | null = null;
+  private activeAudioSource: AudioBufferSourceNode | null = null;
+  private pcmAudioQueue: Array<{ id: number; text: string; buffer: AudioBuffer }> = [];
+  private isPlayingPcm = false;
+  private pendingAudioMeta: { id: number; text: string; sampleRate: number } | null = null;
+  private activeChunks: string[] = [];
+  private nextEnqueueIdx = 0;
+  private allServerChunksDone = false;
+  private pendingVoiceCancels = 0;
+  private pcmParts: ArrayBuffer[] = [];
+  private vadStream: MediaStream | null = null;
+  private vadTimer: ReturnType<typeof setInterval> | null = null;
+  private handsFreeMode = false;
 
   protected readonly sceneJson = computed(() => {
     const scene = this.playground.scene();
@@ -117,16 +146,30 @@ export class PlaygroundPage implements OnDestroy {
         .then((info) => this.info.set(info))
         .catch(() => undefined);
 
-      this.initSpeechRecognition();
+      this.connectVoiceSocket();
     });
   }
 
   ngOnDestroy(): void {
+    this.handsFreeMode = false;
+    this.stopVad();
     this.chatAbort?.abort();
-    this.stopMouthAnimation();
+    this.stopSpeaking();
     this.stopSpeechRecognition();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (this.voiceReconnectTimer) {
+      clearTimeout(this.voiceReconnectTimer);
+      this.voiceReconnectTimer = null;
+    }
+    if (this.voiceSocket) {
+      try {
+        this.voiceSocket.close();
+      } catch {
+      }
+      this.voiceSocket = null;
+    }
+    if (this.audioCtx) {
+      this.audioCtx.close().catch(() => undefined);
+      this.audioCtx = null;
     }
   }
 
@@ -134,43 +177,57 @@ export class PlaygroundPage implements OnDestroy {
     this.tvMode.set(mode);
   }
 
+
   protected toggleVoice(): void {
     const next = !this.voiceEnabled();
     this.voiceEnabled.set(next);
-    if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+
+    if (!next) {
       this.stopSpeaking();
     }
   }
 
+  
+  protected onMicButton(): void {
+    if (this.aiMood() !== 'speaking') {
+      this.toggleListening();
+      return;
+    }
+
+    this.stopSpeaking();
+    if (this.handsFreeMode) {
+      this.beginRecognitionSession();
+    }
+  }
+
   protected toggleListening(): void {
-    if (this.aiMood() === 'listening') {
+    if (this.handsFreeMode || this.aiMood() === 'listening') {
+      this.handsFreeMode = false;
+    this.stopVad();
       this.stopSpeechRecognition();
       this.aiMood.set('idle');
       return;
     }
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    this.stopMouthAnimation();
+    const SpeechRecognitionCtor =
+      typeof window !== 'undefined'
+        ? (window as any).SpeechRecognition ||
+          (window as any).webkitSpeechRecognition
+        : null;
 
-    if (!this.recognition) {
-      this.aiSubtitle.set('Браузер не поддерживает голосовой ввод — введите текст справа!');
+    if (!SpeechRecognitionCtor) {
+      this.aiSubtitle.set(
+        'Браузер не поддерживает голосовой ввод — введите текст справа!',
+      );
       return;
     }
 
-    try {
-      this.userTranscript.set('');
-      this.aiMood.set('listening');
-      this.aiSubtitle.set('Говорите, я внимательно слушаю…');
-      this.recognition.start();
-    } catch {
-      this.aiMood.set('idle');
-    }
+    this.handsFreeMode = true;
+    void this.startVad();
+    this.beginRecognitionSession();
   }
 
-  protected onPrompt(event: Event): void {
+    protected onPrompt(event: Event): void {
     this.prompt.set((event.target as HTMLInputElement).value);
   }
 
@@ -281,16 +338,53 @@ export class PlaygroundPage implements OnDestroy {
     this.speakReply(finalReply);
   }
 
+
   protected stopSpeaking(): void {
+    ttsLog('CP5 stop', this.speechRunId);
     this.speechRunId++;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+
+    if (this.demoSpeakTimer) {
+      clearTimeout(this.demoSpeakTimer);
+      this.demoSpeakTimer = null;
     }
+
+    this.pcmAudioQueue.length = 0;
+    this.isPlayingPcm = false;
+    this.pendingAudioMeta = null;
+    this.pcmRemainderByte = null;
+    this.activeChunks = [];
+    this.nextEnqueueIdx = 0;
+    this.allServerChunksDone = false;
+
+    if (this.activeAudioSource) {
+      try {
+        this.activeAudioSource.onended = null;
+        this.activeAudioSource.stop();
+        this.activeAudioSource.disconnect();
+      } catch {
+      }
+
+      this.activeAudioSource = null;
+    }
+
+    if (
+      this.voiceSocket &&
+      this.voiceSocket.readyState === WebSocket.OPEN
+    ) {
+      this.voiceSocket.send(
+        JSON.stringify({ type: 'cancel' }),
+      );
+      this.pendingVoiceCancels++;
+    }
+
     this.stopMouthAnimation();
-    this.aiMood.set('idle');
+
+    if (this.aiMood() === 'speaking') {
+      this.aiMood.set('idle');
+    }
   }
 
-  protected onSpeed(event: Event): void {
+    protected onSpeed(event: Event): void {
     this.speed.set(Number((event.target as HTMLSelectElement).value));
   }
 
@@ -321,59 +415,723 @@ export class PlaygroundPage implements OnDestroy {
     }
   }
 
-  private initSpeechRecognition(): void {
-    if (typeof window === 'undefined') return;
+
+  private safeStartRecognition(delayMs = 350): void {
+    if (this.destroyed || typeof window === 'undefined') return;
+
+    if (
+      !this.handsFreeMode &&
+      this.aiMood() !== 'listening'
+    ) {
+      return;
+    }
+
+    if (this.recognitionRestartTimer) {
+      clearTimeout(this.recognitionRestartTimer);
+    }
+
+    this.recognitionRestartTimer = setTimeout(() => {
+      this.recognitionRestartTimer = null;
+
+      if (
+        this.destroyed ||
+        this.aiBusy() ||
+        (!this.handsFreeMode && this.aiMood() !== 'listening')
+      ) {
+        return;
+      }
+
+      this.startFreshRecognition();
+    }, delayMs);
+  }
+
+  
+  private startFreshRecognition(): void {
+    if (typeof window === 'undefined' || this.destroyed) return;
+
     const SpeechRecognitionCtor =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+
     if (!SpeechRecognitionCtor) return;
 
+    this.stopSpeechRecognition();
+
     const rec = new SpeechRecognitionCtor();
+
     rec.lang = 'ru-RU';
+    rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
+    this.recognition = rec;
+
     rec.onresult = (event: any) => {
+      if (this.recognition !== rec) return;
+
       let interim = '';
       let finalText = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+
+      for (
+        let i = event.resultIndex;
+        i < event.results.length;
+        i++
+      ) {
         const transcript = event.results[i][0].transcript;
+
         if (event.results[i].isFinal) {
           finalText += transcript;
         } else {
           interim += transcript;
         }
       }
+
+      const liveText = (finalText || interim).trim();
+
+      if (!liveText) return;
+
+      if (this.aiMood() === 'speaking') {
+        const words = liveText.split(/\s+/).filter(Boolean);
+        const enoughSpeech =
+          words.length >= 2 || liveText.length >= 7;
+
+        if (!enoughSpeech) return;
+
+        this.stopSpeaking();
+        this.aiMood.set('listening');
+        this.aiSubtitle.set('Слушаю вас…');
+      }
+
       if (interim) {
         this.userTranscript.set(interim);
       }
+
       if (finalText.trim()) {
-        this.askAiAvatar(finalText.trim());
+        const question = finalText.trim();
+
+        this.userTranscript.set(question);
+        this.stopSpeechRecognition();
+
+        void this.askAiAvatar(question);
       }
     };
 
-    rec.onerror = () => {
+    rec.onerror = (event: any) => {
+      if (this.recognition !== rec) return;
+
+      if (
+        event?.error === 'no-speech' ||
+        event?.error === 'aborted'
+      ) {
+        return;
+      }
+
+      if (this.handsFreeMode && !this.aiBusy()) {
+        this.safeStartRecognition(500);
+        return;
+      }
+
       if (this.aiMood() === 'listening') {
         this.aiMood.set('idle');
-        this.aiSubtitle.set('Не удалось распознать речь. Попробуйте ещё раз!');
+        this.aiSubtitle.set(
+          'Не удалось распознать речь. Попробуйте ещё раз!',
+        );
       }
     };
 
     rec.onend = () => {
+      if (this.recognition !== rec) return;
+
+      this.recognition = null;
+
+      if (this.handsFreeMode && !this.aiBusy()) {
+        this.safeStartRecognition(350);
+        return;
+      }
+
       if (this.aiMood() === 'listening') {
         this.aiMood.set('idle');
       }
     };
 
-    this.recognition = rec;
+    try {
+      rec.start();
+    } catch {
+      this.recognition = null;
+
+      if (this.handsFreeMode) {
+        this.safeStartRecognition(500);
+      }
+    }
+  }
+
+  
+  private async startVad(): Promise<void> {
+    if (this.vadTimer || !navigator.mediaDevices) return;
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch (err) {
+      console.warn('VAD:', err);
+      return;
+    }
+
+    const ctx = await this.ensureAudioContext();
+    if (!ctx || !this.handsFreeMode || this.vadTimer) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Float32Array(analyser.fftSize);
+    let hits = 0;
+    let ticks = 0;
+
+    this.vadStream = stream;
+    ttsLog('CP10 mic on');
+    this.vadTimer = setInterval(() => {
+      analyser.getFloatTimeDomainData(data);
+      const rms = Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+      if (this.aiMood() === 'speaking' && ++ticks % 5 === 0) ttsLog('CP11 level', rms.toFixed(3), 'nguong', VAD_THRESHOLD);
+      hits = this.aiMood() === 'speaking' && rms > VAD_THRESHOLD ? hits + 1 : 0;
+
+      if (hits >= 5) {
+        hits = 0;
+        ttsLog('CP9 barge-in, rms=', rms.toFixed(3));
+        this.stopSpeaking();
+        if (this.recognition) {
+          this.aiMood.set('listening');
+        } else {
+          this.beginRecognitionSession();
+        }
+      }
+    }, 50);
+  }
+
+  private stopVad(): void {
+    if (this.vadTimer) clearInterval(this.vadTimer);
+    this.vadTimer = null;
+    this.vadStream?.getTracks().forEach((t) => t.stop());
+    this.vadStream = null;
   }
 
   private stopSpeechRecognition(): void {
-    if (!this.recognition) return;
-    try {
-      this.recognition.stop();
-    } catch {
-      // ignore
+    if (this.recognitionRestartTimer) {
+      clearTimeout(this.recognitionRestartTimer);
+      this.recognitionRestartTimer = null;
     }
+
+    const old = this.recognition;
+    this.recognition = null;
+
+    if (!old) return;
+
+    old.onresult = null;
+    old.onerror = null;
+    old.onend = null;
+
+    try {
+      old.abort();
+    } catch {
+    }
+  }
+
+    private beginRecognitionSession(): void {
+    this.userTranscript.set('');
+    this.aiMood.set('listening');
+    this.aiSubtitle.set('Говорите, я внимательно слушаю…');
+    this.safeStartRecognition(120);
+  }
+
+  private sanitizeForTts(chunk: string): string {
+    return chunk
+      .replace(/…+/g, ',')
+      .replace(/[^\p{L}\p{N}\s,.;:!?()'’-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private async ensureAudioContext(): Promise<AudioContext | null> {
+    if (typeof window === 'undefined') return null;
+    if (!this.audioCtx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.audioCtx = new AudioCtx();
+    }
+    if (this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume().catch(() => undefined);
+    }
+    return this.audioCtx;
+  }
+
+
+  private connectVoiceSocket(): void {
+    if (typeof window === 'undefined' || this.destroyed) return;
+
+    if (
+      this.voiceSocket &&
+      (
+        this.voiceSocket.readyState === WebSocket.OPEN ||
+        this.voiceSocket.readyState === WebSocket.CONNECTING
+      )
+    ) {
+      return;
+    }
+
+    const token = this.storage.getAccessToken();
+
+    if (!token) return;
+
+    const proto =
+      window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+
+    const ws = new WebSocket(
+      `${proto}//${window.location.host}/ws/voice`,
+    );
+
+    ws.binaryType = 'arraybuffer';
+    this.pendingVoiceCancels = 0;
+
+    this.voiceSocket = ws;
+    this.voiceReady = false;
+    this.voiceHandshakeComplete = false;
+
+    ws.onopen = () => {
+      const latestToken = this.storage.getAccessToken();
+
+      if (latestToken) {
+        ws.send(JSON.stringify({
+          type: 'auth',
+          token: latestToken,
+        }));
+      }
+    };
+
+    ws.onmessage = (event: MessageEvent) => {
+      if (typeof event.data === 'string') {
+        try {
+          const msg = JSON.parse(event.data);
+
+          if (msg.type === 'ready') {
+            this.voiceHandshakeComplete = true;
+            this.voiceReady = Boolean(msg.available);
+
+            if (this.aiMood() === 'speaking') {
+              if (this.voiceReady) {
+                this.pumpServerPreload(
+                  0,
+                  this.speechRunId,
+                );
+              } else {
+                this.playTextOnlyFallback(
+                  this.speechRunId,
+                );
+              }
+            }
+          }
+
+          ttsLog('CP3 recv', msg.type, msg.id, 'pendingCancel=', this.pendingVoiceCancels);
+          if (msg.type === 'cancelled') {
+            this.pendingVoiceCancels = Math.max(0, this.pendingVoiceCancels - 1);
+            return;
+          }
+          if (this.pendingVoiceCancels > 0 && /^(audio\.|tts\.)/.test(msg.type)) return;
+
+          if (msg.type === 'audio.start') {
+            this.pendingAudioMeta = {
+              id: Number(msg.id ?? 0),
+              text: String(msg.text ?? ''),
+              sampleRate: Number(msg.sampleRate ?? 22050),
+            };
+
+            this.pcmRemainderByte = null;
+            this.pcmParts = [];
+          }
+
+          if (msg.type === 'audio.end') {
+            const id = Number(msg.id ?? 0);
+            const meta = this.pendingAudioMeta;
+            const parts = this.pcmParts.splice(0);
+
+            if (meta && meta.id === id && parts.length > 0) {
+              const runId = this.speechRunId;
+              this.pendingPcmWrites++;
+              this.pcmDecodeChain = this.pcmDecodeChain
+                .then(async () =>
+                  this.enqueuePcmBuffer(meta.id, meta.text, await new Blob(parts).arrayBuffer(), meta.sampleRate, runId),
+                )
+                .catch((err) => console.warn('TTS audio:', err))
+                .finally(() => {
+                  this.pendingPcmWrites = Math.max(0, this.pendingPcmWrites - 1);
+                  this.checkSpeechCompletion();
+                });
+            }
+
+            if (
+              this.pendingAudioMeta?.id === id
+            ) {
+              this.pendingAudioMeta = null;
+            }
+
+            if (id >= this.activeChunks.length - 1) {
+              this.allServerChunksDone = true;
+            }
+
+            this.pcmDecodeChain = this.pcmDecodeChain.then(
+              () => {
+                this.pcmRemainderByte = null;
+                this.checkSpeechCompletion();
+              },
+            );
+
+            this.pumpServerPreload(
+              id + 1,
+              this.speechRunId,
+            );
+          }
+
+          if (msg.type === 'tts.unavailable') {
+            this.voiceReady = false;
+          }
+
+          if (msg.type === 'error') {
+            console.warn('VoiceHub:', msg.message);
+          }
+        } catch {
+        }
+
+        return;
+      }
+
+      if (event.data instanceof ArrayBuffer && this.pendingVoiceCancels === 0 && this.pendingAudioMeta) {
+        this.pcmParts.push(event.data);
+      }
+    };
+
+    ws.onclose = () => {
+      if (this.destroyed) return;
+
+      this.voiceReady = false;
+      this.voiceHandshakeComplete = false;
+      this.voiceSocket = null;
+
+      if (this.voiceReconnectTimer) {
+        clearTimeout(this.voiceReconnectTimer);
+      }
+
+      this.voiceReconnectTimer = setTimeout(
+        () => this.connectVoiceSocket(),
+        3000,
+      );
+    };
+
+    ws.onerror = () => {
+      try {
+        ws.close();
+      } catch {
+      }
+    };
+  }
+
+  
+  private async enqueuePcmBuffer(
+    id: number,
+    text: string,
+    arrayBuffer: ArrayBuffer,
+    sampleRate: number,
+    runId: number,
+  ): Promise<void> {
+    if (runId !== this.speechRunId) return;
+
+    const ctx = await this.ensureAudioContext();
+
+    if (!ctx || runId !== this.speechRunId) return;
+
+    const incoming = new Uint8Array(arrayBuffer);
+
+    let bytes: Uint8Array;
+
+    if (this.pcmRemainderByte !== null) {
+      bytes = new Uint8Array(incoming.length + 1);
+      bytes[0] = this.pcmRemainderByte;
+      bytes.set(incoming, 1);
+      this.pcmRemainderByte = null;
+    } else {
+      bytes = incoming;
+    }
+
+    if (bytes.length % 2 !== 0) {
+      this.pcmRemainderByte = bytes[bytes.length - 1];
+      bytes = bytes.subarray(0, bytes.length - 1);
+    }
+
+    const sampleCount = bytes.length / 2;
+
+    if (sampleCount === 0) return;
+
+    const view = new DataView(
+      bytes.buffer,
+      bytes.byteOffset,
+      bytes.byteLength,
+    );
+
+    const audioBuffer = ctx.createBuffer(
+      1,
+      sampleCount,
+      sampleRate,
+    );
+
+    const channel = audioBuffer.getChannelData(0);
+
+    for (let i = 0; i < sampleCount; i++) {
+      channel[i] = view.getInt16(i * 2, true) / 32768;
+    }
+
+    this.pcmAudioQueue.push({
+      id,
+      text,
+      buffer: audioBuffer,
+    });
+
+    this.playNextPcmChunk(runId);
+  }
+
+  
+  private playNextPcmChunk(runId: number): void {
+    if (
+      runId !== this.speechRunId ||
+      this.isPlayingPcm
+    ) {
+      return;
+    }
+
+    const next = this.pcmAudioQueue.shift();
+
+    if (!next) {
+      this.checkSpeechCompletion();
+      return;
+    }
+
+    if (!this.audioCtx) return;
+
+    this.isPlayingPcm = true;
+    ttsLog('CP4 play', runId, next.id, next.text);
+    this.aiSubtitle.set(next.text);
+
+    const source = this.audioCtx.createBufferSource();
+
+    source.buffer = next.buffer;
+    source.connect(this.audioCtx.destination);
+
+    this.activeAudioSource = source;
+
+    source.onended = () => {
+      if (this.activeAudioSource === source) {
+        this.activeAudioSource = null;
+      }
+
+      this.isPlayingPcm = false;
+
+      if (runId !== this.speechRunId) return;
+
+      this.pumpServerPreload(next.id, runId);
+      this.playNextPcmChunk(runId);
+      this.checkSpeechCompletion();
+    };
+
+    source.start();
+  }
+
+    private pumpServerPreload(currentIndex: number, runId: number): void {
+    if (
+      runId !== this.speechRunId ||
+      !this.voiceSocket ||
+      this.voiceSocket.readyState !== WebSocket.OPEN
+    ) {
+      return;
+    }
+    const preloadDepth = 2;
+    while (
+      this.nextEnqueueIdx < this.activeChunks.length &&
+      this.nextEnqueueIdx <= currentIndex + preloadDepth
+    ) {
+      const idx = this.nextEnqueueIdx++;
+      const chunk = this.activeChunks[idx];
+      const speechText = this.sanitizeForTts(chunk) || chunk;
+      const lang = /[\u0400-\u04FF]/.test(this.activeChunks.join(' ')) ? 'ru' : 'en';
+        ttsLog('CP2 send', idx, lang, speechText);
+      this.voiceSocket.send(
+        JSON.stringify({
+          type: 'speak',
+          id: idx,
+          text: speechText,
+          lang,
+          rate: Math.min(3, Math.max(0.25, this.speed())),
+        }),
+      );
+    }
+  }
+
+
+  private checkSpeechCompletion(): void {
+    if (
+      !this.isPlayingPcm &&
+      this.pcmAudioQueue.length === 0 &&
+      this.pendingPcmWrites === 0 &&
+      this.allServerChunksDone
+    ) {
+      this.finishSpeakingTurn();
+    }
+  }
+
+  
+  private finishSpeakingTurn(): void {
+    if (this.finishedSpeechRunId === this.speechRunId) {
+      return;
+    }
+
+    this.finishedSpeechRunId = this.speechRunId;
+
+    this.stopMouthAnimation();
+
+    if (this.handsFreeMode) {
+      this.beginRecognitionSession();
+    } else {
+      this.aiMood.set('idle');
+    }
+  }
+
+  
+  private speakReply(text: string): void {
+    const cleanText = text.replace(/[*#`]/g, '').trim();
+    const chunks = this.buildSubtitleChunks(cleanText);
+    const runId = ++this.speechRunId;
+    ttsLog('CP1 reply', runId, chunks);
+
+    this.stopMouthAnimation();
+
+    this.pcmAudioQueue.length = 0;
+    this.isPlayingPcm = false;
+    this.pendingAudioMeta = null;
+    this.pcmRemainderByte = null;
+    this.activeChunks = chunks;
+    this.nextEnqueueIdx = 0;
+    this.allServerChunksDone = false;
+
+    if (this.activeAudioSource) {
+      try {
+        this.activeAudioSource.onended = null;
+        this.activeAudioSource.stop();
+        this.activeAudioSource.disconnect();
+      } catch {
+      }
+
+      this.activeAudioSource = null;
+    }
+
+    if (chunks.length === 0) {
+      this.aiSubtitle.set(text);
+      this.finishSpeakingTurn();
+      return;
+    }
+
+    this.aiMood.set('speaking');
+    this.startMouthAnimation();
+    this.aiSubtitle.set(chunks[0]);
+
+    if (!this.voiceEnabled()) {
+      this.playTextOnlyFallback(runId);
+      return;
+    }
+
+    void this.ensureAudioContext();
+
+    if (
+      this.voiceSocket?.readyState === WebSocket.OPEN &&
+      this.voiceHandshakeComplete
+    ) {
+      if (this.voiceReady) {
+        this.voiceSocket.send(
+          JSON.stringify({ type: 'cancel' }),
+        );
+        this.pendingVoiceCancels++;
+
+        this.pumpServerPreload(0, runId);
+      } else {
+        this.playTextOnlyFallback(runId);
+      }
+
+      if (this.handsFreeMode) {
+        this.safeStartRecognition(250);
+      }
+
+      return;
+    }
+
+    this.connectVoiceSocket();
+
+    if (!this.voiceSocket) {
+      this.playTextOnlyFallback(runId);
+    }
+  }
+
+  private playTextOnlyFallback(
+    runId: number,
+    startIndex = 0,
+  ): void {
+    const chunks = this.activeChunks;
+
+    const next = (index: number): void => {
+      if (runId !== this.speechRunId) return;
+
+      if (index >= chunks.length) {
+        this.allServerChunksDone = true;
+        this.checkSpeechCompletion();
+
+        if (!this.isPlayingPcm) {
+          this.finishSpeakingTurn();
+        }
+
+        return;
+      }
+
+      this.aiSubtitle.set(chunks[index]);
+
+      this.simulateChunkDelay(chunks[index], () => {
+        next(index + 1);
+      });
+    };
+
+    next(startIndex);
+  }
+
+    private simulateChunkDelay(chunk: string, done: () => void): void {
+    if (this.demoSpeakTimer) {
+      clearTimeout(this.demoSpeakTimer);
+    }
+    const rate = Math.min(3, Math.max(0.25, this.speed()));
+    const durationMs = Math.max(550, Math.round((chunk.length * 65) / rate));
+    this.demoSpeakTimer = setTimeout(done, durationMs);
+  }
+
+  private startMouthAnimation(): void {
+    this.stopMouthAnimation();
+    this.mouthTimer = setInterval(() => {
+      this.mouthOpen.set((Math.floor(Math.random() * 3) + 1) as 0 | 1 | 2 | 3);
+    }, 105);
+  }
+
+  private stopMouthAnimation(): void {
+    if (this.mouthTimer) {
+      clearInterval(this.mouthTimer);
+      this.mouthTimer = null;
+    }
+    this.mouthOpen.set(0);
   }
 
   private buildSubtitleChunks(text: string): string[] {
@@ -439,130 +1197,6 @@ export class PlaygroundPage implements OnDestroy {
     }
 
     return chunks;
-  }
-
-  private sanitizeForTts(chunk: string): string {
-    return chunk
-      .replace(/…+/g, ',')
-      .replace(/[^\p{L}\p{N}\s,.;:!?()-]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  private speakReply(text: string): void {
-    const cleanText = text.replace(/[*#`]/g, '').trim();
-    const chunks = this.buildSubtitleChunks(cleanText);
-    const runId = ++this.speechRunId;
-
-    this.stopMouthAnimation();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-
-    if (chunks.length === 0) {
-      this.aiSubtitle.set(text);
-      this.aiMood.set('idle');
-      return;
-    }
-
-    this.aiMood.set('speaking');
-    this.startMouthAnimation();
-
-    const canSpeak =
-      this.voiceEnabled() &&
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window;
-
-    if (!canSpeak) {
-      const playSilentChunk = (index: number): void => {
-        if (runId !== this.speechRunId) return;
-        if (index >= chunks.length) {
-          this.stopMouthAnimation();
-          this.aiMood.set('idle');
-          return;
-        }
-        this.aiSubtitle.set(chunks[index]);
-        this.simulateChunkDelay(chunks[index], () => playSilentChunk(index + 1));
-      };
-      playSilentChunk(0);
-      return;
-    }
-
-    const preloadDepth = 3;
-    let nextQueueIndex = 0;
-
-    const enqueueChunk = (index: number): void => {
-      if (runId !== this.speechRunId || index >= chunks.length) return;
-
-      const chunk = chunks[index];
-      const speechText = this.sanitizeForTts(chunk) || chunk;
-      const utterance = new SpeechSynthesisUtterance(speechText);
-      utterance.lang = /[а-яА-ЯёЁ]/.test(speechText) ? 'ru-RU' : 'en-US';
-      utterance.rate = Math.min(3, Math.max(0.25, this.speed()));
-      utterance.pitch = 1.08;
-
-      utterance.onstart = () => {
-        if (runId !== this.speechRunId) return;
-        this.aiSubtitle.set(chunk);
-        while (nextQueueIndex < chunks.length && nextQueueIndex <= index + preloadDepth) {
-          enqueueChunk(nextQueueIndex++);
-        }
-      };
-
-      utterance.onend = () => {
-        if (runId !== this.speechRunId) return;
-        if (index === chunks.length - 1) {
-          this.stopMouthAnimation();
-          this.aiMood.set('idle');
-        }
-      };
-
-      utterance.onerror = () => {
-        if (runId !== this.speechRunId) return;
-        if (index === chunks.length - 1) {
-          this.stopMouthAnimation();
-          this.aiMood.set('idle');
-        }
-      };
-
-      window.speechSynthesis.speak(utterance);
-    };
-
-    this.aiSubtitle.set(chunks[0]);
-    while (nextQueueIndex < chunks.length && nextQueueIndex < preloadDepth) {
-      enqueueChunk(nextQueueIndex++);
-    }
-  }
-
-  private simulateChunkDelay(chunk: string, done: () => void): void {
-    if (this.demoSpeakTimer) {
-      clearTimeout(this.demoSpeakTimer);
-    }
-    const rate = Math.min(3, Math.max(0.25, this.speed()));
-    const durationMs = Math.max(550, Math.round((chunk.length * 65) / rate));
-    this.demoSpeakTimer = setTimeout(done, durationMs);
-  }
-
-  private startMouthAnimation(): void {
-    this.stopMouthAnimation();
-    const pattern: Array<0 | 1 | 2 | 3> = [0, 1, 2, 3, 2, 1];
-    let idx = 0;
-    this.mouthTimer = setInterval(() => {
-      this.mouthOpen.set(pattern[idx % pattern.length]);
-      idx++;
-    }, 115);
-  }
-
-  private stopMouthAnimation(): void {
-    if (this.mouthTimer) {
-      clearInterval(this.mouthTimer);
-      this.mouthTimer = null;
-    }
-    if (this.demoSpeakTimer) {
-      clearTimeout(this.demoSpeakTimer);
-      this.demoSpeakTimer = null;
-    }
-    this.mouthOpen.set(0);
   }
 
   private buildLocalFallbackReply(prompt: string): string {

@@ -1,3 +1,10 @@
+const TTS_DEBUG = true;
+// tts-guard: only Piper may speak
+if (typeof window !== 'undefined' && window.speechSynthesis) {
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak = (u) => { if (TTS_DEBUG) console.warn('[TTS] CP0 blocked browser voice:', u.text); };
+}
+
 import { bootstrapApplication } from '@angular/platform-browser';
 import { App } from './app/app';
 import { appConfig } from './app/app.config';

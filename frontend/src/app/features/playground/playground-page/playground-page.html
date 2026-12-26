@@ -173,7 +173,7 @@
             type="button"
             class="btn btn-mic"
             [class.active]="aiMood() === 'listening'"
-            [disabled]="aiBusy()"
+            [disabled]="aiBusy() || aiMood() === 'speaking'"
             (click)="toggleListening()"
           >
             {{ aiMood() === 'listening' ? 'Стоп запись' : 'Говорить (STS)' }}

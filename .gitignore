@@ -60,3 +60,6 @@ out/
 # Lab 7: the exported chat is personal data
 chat-data/*
 !chat-data/README.md
+
+node-backend/data/piper/
+local-backup/
