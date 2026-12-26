@@ -98,6 +98,14 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: -2px;
 	}
+
+	&[aria-expanded] svg {
+		transition: transform 0.2s ease;
+	}
+
+	&[aria-expanded='true'] svg {
+		transform: rotate(180deg);
+	}
 }
 
 .history {

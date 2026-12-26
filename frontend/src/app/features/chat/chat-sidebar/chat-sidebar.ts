@@ -70,7 +70,11 @@ export class ChatSidebar implements OnDestroy {
 
 	constructor() {
 		effect(() => {
-			if (this.layout.open()) void this.chat.ensureLoaded();
+			if (this.layout.open()) {
+				void this.chat.ensureLoaded();
+			} else {
+				this.historyOpen.set(false);
+			}
 		});
 
 		// keep the newest message in view while an answer streams in
