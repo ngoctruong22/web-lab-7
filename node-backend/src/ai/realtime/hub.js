@@ -45,7 +45,8 @@ export class RealtimeHub {
 				socket.destroy();
 				return;
 			}
-			if (pathname !== this.path) return;
+			if (pathname !== this.path) return; // another hub may own this path; attachAll() answers 404 if nobody does
+			request.upgradeHandled = true;
 			if (this.sockets.size >= this.maxConnections) {
 				socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
 				socket.destroy();

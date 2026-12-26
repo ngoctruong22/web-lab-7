@@ -122,7 +122,7 @@ cd frontend;     npm ci; npm run dev             # Angular/Analog, порт 4200
 ## Тесты
 
 ```powershell
-cd node-backend; npm test         # 115 тестов: контракт данных, очистка, чанкинг, хранилища, очередь, RAG, Playground, HTTP/SSE/WebSocket
+cd node-backend; npm test         # 143 теста: контракт данных, очистка, чанкинг, хранилища, очередь, RAG, Playground, HTTP/SSE/WebSocket
 cd frontend;     npx vitest run   # throttle, парсер и рендерер сцены, SSE, WebSocket-клиент, чат, раскладка
 ```
 

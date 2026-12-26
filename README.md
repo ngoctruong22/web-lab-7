@@ -52,6 +52,10 @@ Lab 7 features:
   statistics) and about the Telegram chat. Every tool call runs with the caller's own access token.
 * **Playground `/playground`** — the LLM builds an animated scene (template or full JSON scene); the browser parses it
   and plays it with SVG + the Web Animations API. Triggered from chat with `/idiot <description>`.
+* **The assistant decides by itself** — with one command-line tool it picks a *skill* from the few that fit the
+  request (chosen by meaning, not from a list of dozens), so even small local models are not flooded with context.
+  Skills cover students, ads, scenes, screen overlays, **appearance (light/dark, size, colors)**, layout and the project
+  guides. See [`docs/lab7/AGENT_CLI.md`](docs/lab7/AGENT_CLI.md).
 * **Data interface** — `ChatDataProvider` / `NormalizedMessage`: the single contract between the Telegram data module
   and the project, so the raw-data module can be developed and plugged in separately.
 
@@ -199,7 +203,8 @@ Type `/` for the command menu (a backslash works too: `\idiot`).
 
 | Command | What it does | Remembered in history |
 |---|---|---|
-| *(plain message)* | ask the assistant; it calls the student tools or searches the chat by itself | yes |
+| *(plain message)* | the assistant decides what to do: answer, read data, change the screen ("switch the app to dark mode", "how many students in M3101", "make it snow") | yes |
+| `/cli <command>` | run one command of the assistant's command line yourself, no model (`/cli help`, `/cli appearance theme dark`) | no |
 | `/rag <question>` | answer strictly from the Telegram chat, with sources | yes |
 | `/students <question>` | question about students (tools only) | yes |
 | `/stats [group\|dorm\|foreigner\|year]` | student statistics, no LLM | yes |
@@ -284,6 +289,10 @@ Lab 7 (all optional, with defaults):
 | `RAG_MIN_SCORE`, `RAG_RELATIVE_CUTOFF` | `0.35`, `0.7` | minimum cosine score; keep fragments within this ratio of the best one |
 | `RAG_CONTEXT_MAX_CHARS` | `6000` | character budget of the context |
 | `ASSISTANT_NAME` | `Stupid` | agent name |
+| `ASSISTANT_MODE` | `cli` | `cli`: one command-line tool, skills chosen by meaning; `tools`: all tools described up front |
+| `AGENT_PROTOCOL`, `AGENT_SKILL_SELECTION`, `AGENT_SKILL_TOP_K` | `tool`, `semantic`, `4` | native tool call or `$ command` text lines; show the best K skills or all; K |
+| `AGENT_MAX_ROUNDS`, `AGENT_CONTEXT_CHARS`, `AGENT_OUTPUT_CHARS`, `AGENT_MAX_TOKENS` | `6`, `12000`, `1800`, `3072` | steps per message, context budget, size of one command output, tokens per model step |
+| `GUIDE_DIR` | `/app/guides` (Docker) | extra folder of guides for the `docs` skill |
 | `ASSISTANT_HISTORY_CHARS` | `8000` | history that goes into the next prompt |
 | `AI_DATA_DIR` | `./data` (`/app/data` in Docker) | jobs, history, local vectors |
 
@@ -328,7 +337,7 @@ All routes require `Authorization: Bearer <access token>` (through Nginx the pre
 ## Tests
 
 ```bash
-cd node-backend && npm test        # 115 tests: data contract, cleaning, chunking, vector stores, queue, RAG, tools, HTTP, WebSocket
+cd node-backend && npm test        # 143 tests: data contract, cleaning, chunking, vector stores, queue, RAG, tools, HTTP, WebSocket
 cd frontend && npm ci && npm test  # Vitest
 cd frontend && npx tsc --noEmit -p tsconfig.app.json && npm run build
 ```
@@ -389,6 +398,7 @@ Spring Boot, SQLite, Node.js, Nginx routing, WebRTC and all Lab 7 features requi
 * [`docs/lab7/README.md`](docs/lab7/README.md) — Lab 7 guide (Russian)
 * [`docs/lab7/ARCHITECTURE.md`](docs/lab7/ARCHITECTURE.md) — diagram, design decisions, what each module does
 * [`docs/lab7/DATA_CONTRACT.md`](docs/lab7/DATA_CONTRACT.md) — the interface for the Telegram data module
+* [`docs/lab7/AGENT_CLI.md`](docs/lab7/AGENT_CLI.md) — how the assistant decides, skills, context savings, UI control
 * [`docs/lab7/TELEGRAM_MODULE.md`](docs/lab7/TELEGRAM_MODULE.md) — the module that processes the raw Telegram export
 * [`docs/lab7/REPORT.md`](docs/lab7/REPORT.md) — report draft and answers to the control questions
 * [`node-backend/README.md`](node-backend/README.md), [`frontend/README.md`](frontend/README.md), [`chat-data/README.md`](chat-data/README.md)

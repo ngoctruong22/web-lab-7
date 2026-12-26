@@ -20,8 +20,7 @@ const server = createServer(
 	{ maxHeaderSize: 16 * 1_024 },
 	createApp({ config, auditJournal, realtimeSessions, aiRoutes: ai?.routes }),
 );
-ai?.hub.attach(server);
-ai?.voiceHub?.attach(server);
+ai?.attach(server); // progress socket (/ws/rag) and voice socket (/ws/voice)
 server.headersTimeout = config.headersTimeoutMs;
 server.requestTimeout = config.requestTimeoutMs;
 server.keepAliveTimeout = 5_000;

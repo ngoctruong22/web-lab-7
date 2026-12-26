@@ -5,7 +5,7 @@ The native Node.js component of the project. It provides:
 * **Lab 6**: WebRTC signaling and DataChannel operations through Werift, internal audit ingestion and a persistent append-only NDJSON journal;
 * **Lab 7** (`src/ai`): RAG over a Telegram chat, the chat assistant with read-only student tools, the animation playground and the WebSocket that reports indexing progress.
 
-Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test it with `npm test` (115 tests, no Docker or model needed). See the repository `README.md` for the whole system and `docs/lab7/` for Lab 7 details.
+Run it with `npm ci && npm start` (loads `../.env.local`; Node.js 24) and test it with `npm test` (143 tests, no Docker or model needed). See the repository `README.md` for the whole system and `docs/lab7/` for Lab 7 details.
 
 ## Lab 7 module (`src/ai`)
 
@@ -17,7 +17,8 @@ src/ai/
   data/telegram/       the Telegram data-processing module: streaming reader, message normalization, provider with diagnostics
   rag/                 cleaning, chunking, embeddings (Ollama, hash), vector stores (Qdrant, local), indexer, job queue, retrieval + answer verification
   llm/                 Ollama provider (streaming, tools, JSON output) and an offline mock
-  assistant/           history store (one file per user), slash commands, read-only student tools, tool loop
+  agent/               the command-line agent: skills (<name>.js + <name>.md), semantic skill selection, response parser, runner
+  assistant/           history store (one file per user), slash commands, read-only student tools, tool loop (mode `tools`)
   playground/          scene schema + validator, templates, prompt with one-shot examples, generation service
   realtime/            WebSocket hub for indexing progress
   routes.js            HTTP routes (JSON and Server-Sent Events)

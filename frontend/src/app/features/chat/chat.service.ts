@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { AiApi } from '../../core/ai/ai-api.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { UiActionService } from '../../core/ui/ui-action.service';
 import {
 	AnswerStatus,
 	ChatCommand,
@@ -84,6 +85,7 @@ export class ChatService {
 	private readonly api = inject(AiApi);
 	private readonly playground = inject(PlaygroundService);
 	private readonly auth = inject(AuthService);
+	private readonly uiActions = inject(UiActionService);
 
 	readonly agentName = signal(DEFAULT_AGENT);
 	readonly messages = signal<ChatMessageView[]>([]);
@@ -210,6 +212,7 @@ export class ChatService {
 				this.conversationId(),
 				(event) => this.onEvent(answer.key, event),
 				controller.signal,
+				{ ...this.uiActions.snapshot() },
 			);
 		} catch (error) {
 			if (!controller.signal.aborted) {
@@ -289,6 +292,17 @@ export class ChatService {
 			case 'theme.clear':
 				this.playground.clearOverlay();
 				break;
+			case 'ui': {
+				const result = this.uiActions.run(event.action, event.args);
+				if (!result.ok) {
+					// refused by the browser's own allow-list: show it like a failed step instead of pretending it worked
+					this.patch(key, (message) => ({
+						...message,
+						tools: [...message.tools, { id: `ui-${message.tools.length}`, name: `ui ${event.action}`, state: 'error', summary: result.message ?? 'refused' }],
+					}));
+				}
+				break;
+			}
 			case 'cleared':
 				this.messages.update((list) => list.filter((message) => message.key === key));
 				break;

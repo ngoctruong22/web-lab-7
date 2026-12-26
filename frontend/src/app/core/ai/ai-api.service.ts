@@ -66,6 +66,8 @@ export class AiApi {
 		conversationId: string | null,
 		onEvent: (event: ChatEvent) => void,
 		signal?: AbortSignal,
+		/** how the screen looks now (mode, size, colors, chat layout, page): lets the assistant make relative changes */
+		uiState?: Record<string, unknown>,
 	): Promise<void> {
 		const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
 		const h = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -80,7 +82,7 @@ export class AiApi {
 		const viewportHint = `${device} ${w}x${h}, ${themeInfo}`;
 		return this.http.stream(
 			'/assistant/chat',
-			{ message, viewportHint, ...(conversationId ? { conversationId } : {}) },
+			{ message, viewportHint, ...(uiState ? { uiState } : {}), ...(conversationId ? { conversationId } : {}) },
 			onEvent,
 			signal,
 		);

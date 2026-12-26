@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
+import { UiActionService } from '../../core/ui/ui-action.service';
 import { AiApi } from '../../core/ai/ai-api.service';
 import { ChatEvent, SourceItem } from '../../core/ai/ai.models';
 import { PlaygroundService } from '../playground/playground.service';
@@ -23,6 +24,10 @@ describe('ChatService', () => {
 	let service: ChatService;
 	let playground: PlaygroundService;
 	const currentUser = signal<{ id: number } | null>({ id: 1 });
+	const uiActions = {
+		run: vi.fn((_action: string, _args: Record<string, unknown>) => ({ ok: true }) as { ok: boolean; message?: string }),
+		snapshot: vi.fn(() => ({ mode: 'light', fontScale: 100, background: null, header: null, accent: null, chatOpen: true, chatWidth: 420, path: '/rag' })),
+	};
 	let script: (onEvent: (event: ChatEvent) => void) => Promise<void> | void;
 	const api = {
 		commands: vi.fn(),
@@ -30,8 +35,13 @@ describe('ChatService', () => {
 		conversation: vi.fn(),
 		deleteConversation: vi.fn(),
 		chat: vi.fn(
-			async (_text: string, _id: string | null, onEvent: (event: ChatEvent) => void) =>
-				script(onEvent),
+			async (
+				_text: string,
+				_id: string | null,
+				onEvent: (event: ChatEvent) => void,
+				_signal?: AbortSignal,
+				_uiState?: Record<string, unknown>,
+			) => script(onEvent),
 		),
 		generateScene: vi.fn(),
 	};
@@ -46,10 +56,12 @@ describe('ChatService', () => {
 		});
 		api.conversations.mockResolvedValue({ conversations: [] });
 		currentUser.set({ id: 1 });
+		uiActions.run.mockClear().mockReturnValue({ ok: true });
 		TestBed.configureTestingModule({
 			providers: [
 				{ provide: AiApi, useValue: api },
 				{ provide: AuthService, useValue: { currentUser } },
+				{ provide: UiActionService, useValue: uiActions },
 			],
 		});
 		service = TestBed.inject(ChatService);
@@ -273,4 +285,24 @@ describe('ChatService', () => {
 		expect(service.conversationId()).toBeNull();
 		expect(service.conversations()).toEqual([]);
 	});
+
+	it('sends how the screen looks with every message, and runs the ui actions the assistant asks for', async () => {
+		script = (emit) => {
+			emit({ type: 'ui', action: 'appearance.theme', args: { mode: 'dark' } });
+			emit({ type: 'delta', text: 'Включил тёмную тему.' });
+		};
+		await service.send('chuyển app sang nền tối');
+		expect(api.chat.mock.calls[0][4]).toMatchObject({ mode: 'light', fontScale: 100, chatOpen: true, path: '/rag' });
+		expect(uiActions.run).toHaveBeenCalledWith('appearance.theme', { mode: 'dark' });
+		expect(service.messages()[1].content).toBe('Включил тёмную тему.');
+		expect(service.messages()[1].tools).toEqual([]);
+	});
+
+	it('a ui action the browser refuses is shown as a failed step, not silently dropped', async () => {
+		uiActions.run.mockReturnValue({ ok: false, message: 'not a valid color' });
+		script = (emit) => emit({ type: 'ui', action: 'appearance.header', args: { color: 'javascript:alert(1)' } });
+		await service.send('đổi màu header');
+		expect(service.messages()[1].tools).toEqual([{ id: 'ui-0', name: 'ui appearance.header', state: 'error', summary: 'not a valid color' }]);
+	});
 });
+

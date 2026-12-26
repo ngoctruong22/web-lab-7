@@ -91,6 +91,7 @@ export class VoiceHub {
       }
 
       if (pathname !== this.path) return;
+      request.upgradeHandled = true;
 
       if (this.sockets.size >= this.maxConnections) {
         socket.write(

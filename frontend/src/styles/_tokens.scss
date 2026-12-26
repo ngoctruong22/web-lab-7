@@ -17,3 +17,22 @@
 
 	--max-width: 1500px;
 }
+
+/*
+ * Dark mode. AppearanceService sets data-appearance="dark" on <html> (the inline script of index.html does it
+ * before the first paint). `html[...]:root` is more specific than the event themes' `:root[data-theme]`.
+ */
+html[data-appearance='dark']:root {
+	color-scheme: dark;
+	--color-background: #0d1117;
+	--color-header: #161b22;
+	--color-typography: #e6edf3;
+	--color-border-main: #30363d;
+	--color-stroke-sub: #9198a1;
+	--color-blue-light: #14233a;
+	--color-success: #3fb950;
+	--color-danger: #f85149;
+	--color-primary: #4493f8;
+	--theme-text-color: #f0f6fc;
+	--theme-frame-wrapper-padding-color: #161b22;
+}

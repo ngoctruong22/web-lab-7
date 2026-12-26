@@ -105,6 +105,16 @@ services:
       - RAG_TOP_K=${RAG_TOP_K:-6}
       - RAG_MIN_SCORE=${RAG_MIN_SCORE:-0.35}
       - ASSISTANT_NAME=${ASSISTANT_NAME:-Stupid}
+      # the assistant decides by itself through one command-line tool (docs/lab7/AGENT_CLI.md)
+      - ASSISTANT_MODE=${ASSISTANT_MODE:-cli}
+      - AGENT_PROTOCOL=${AGENT_PROTOCOL:-tool}
+      - AGENT_SKILL_SELECTION=${AGENT_SKILL_SELECTION:-semantic}
+      - AGENT_SKILL_TOP_K=${AGENT_SKILL_TOP_K:-4}
+      - AGENT_MAX_ROUNDS=${AGENT_MAX_ROUNDS:-6}
+      - AGENT_CONTEXT_CHARS=${AGENT_CONTEXT_CHARS:-12000}
+      - AGENT_OUTPUT_CHARS=${AGENT_OUTPUT_CHARS:-1800}
+      - AGENT_MAX_TOKENS=${AGENT_MAX_TOKENS:-3072}
+      - GUIDE_DIR=${GUIDE_DIR:-/app/guides}
     expose:
       - "3001"
     ports:
@@ -113,6 +123,8 @@ services:
       - node-audit-data:/app/data
       # the Telegram export (result.json / chat.jsonl) or the module of the data-processing team
       - ./chat-data:/app/chat-data:ro
+      # the project's guides: `docs search` / `docs read` of the assistant read them (read-only)
+      - ./docs:/app/guides:ro
     depends_on:
       - backend
     restart: always

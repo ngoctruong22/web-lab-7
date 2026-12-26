@@ -157,18 +157,14 @@ describe('parseScene', () => {
 		).toMatch(/unknown preset/);
 		expect(
 			errors({
-				objects: [
-					{
-						type: 'rect',
-						x: 0,
-						y: 0,
-						width: 5,
-						height: 5,
-						animations: [{ effect: 'spin', frames: [{}, {}] }],
-					},
-				],
+				objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, animations: [{ duration: 500 }] }],
 			}),
-		).toMatch(/exactly one/);
+		).toMatch(/needs "effect"/);
+		// a preset together with keyframes is repaired in favour of the keyframes, like on the server
+		const both = ok({
+			objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, animations: [{ effect: 'spin', frames: [{ rotate: 0 }, { rotate: 90 }] }] }],
+		});
+		expect(both.objects[0].animations[0].frames).toEqual([{ rotate: 0 }, { rotate: 90 }]);
 		expect(errors({ objects: [] })).toMatch(/non-empty/);
 		expect(errors(null)).toMatch(/must be an object/);
 		expect(errors('{"objects":[]}')).toMatch(/must be an object/);
@@ -199,7 +195,7 @@ describe('parseScene', () => {
 		expect(errors({ objects: many })).toMatch(/too many objects/);
 
 		let nested: unknown = { type: 'circle', x: 0, y: 0, r: 1 };
-		for (let i = 0; i < 5; i += 1) nested = { type: 'group', x: 0, y: 0, children: [nested] };
+		for (let i = 0; i < 8; i += 1) nested = { type: 'group', x: 0, y: 0, children: [nested] };
 		expect(errors({ objects: [nested] })).toMatch(/nested too deeply/);
 
 		const frames = Array.from({ length: SCENE_LIMITS.maxFrames + 1 }, () => ({ x: 1 }));

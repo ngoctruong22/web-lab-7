@@ -14,7 +14,7 @@ export class BadPromptError extends Error {
 	}
 }
 
-function extractJson(text) {
+export function extractJson(text) {
 	const start = text.indexOf('{');
 	if (start === -1) return null;
 	const end = text.lastIndexOf('}');

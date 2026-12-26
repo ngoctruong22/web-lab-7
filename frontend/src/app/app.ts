@@ -20,6 +20,7 @@ import { FallingEffect } from './theme/falling-effect/falling-effect';
 import { ThemeFrame } from './theme/theme-frame/theme-frame';
 import { WelcomePigeon } from './theme/welcome-pigeon/welcome-pigeon';
 import { WebRtcService } from './core/webrtc/webrtc.service';
+import { AppearanceService } from './core/ui/appearance.service';
 import { ChatLayoutService } from './features/chat/chat-layout.service';
 import { ChatSidebar } from './features/chat/chat-sidebar/chat-sidebar';
 import { PlaygroundService } from './features/playground/playground.service';
@@ -48,6 +49,7 @@ export class App {
 	protected readonly loading = inject(LoadingService);
 	protected readonly auth = inject(AuthService);
 	protected readonly layout = inject(ChatLayoutService);
+	private readonly appearance = inject(AppearanceService);
 	protected readonly playground = inject(PlaygroundService);
 	private readonly realtime = inject(WebRtcService);
 
@@ -67,7 +69,10 @@ export class App {
 
 	constructor() {
 		// the saved width / open state is read in the browser only: the server always renders the chat closed
-		afterNextRender(() => this.layout.init());
+		afterNextRender(() => {
+			this.layout.init();
+			this.appearance.init();
+		});
 
 		// Loading state: a navigation is "loading" while its resolvers fetch data. The first
 		// navigation (id 1) is skipped: it is the page the server already rendered.

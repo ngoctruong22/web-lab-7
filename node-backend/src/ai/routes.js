@@ -24,6 +24,22 @@ function requireJson(request) {
 	}
 }
 
+/** The browser reports how the screen looks now. Only known keys with plausible values pass: it ends up in a prompt. */
+export function sanitizeUiState(value) {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+	const state = {};
+	if (['light', 'dark', 'system'].includes(value.mode)) state.mode = value.mode;
+	if (Number.isFinite(value.fontScale)) state.fontScale = Math.min(160, Math.max(70, Math.round(value.fontScale)));
+	for (const key of ['background', 'header', 'accent']) {
+		if (value[key] === null) state[key] = null;
+		else if (typeof value[key] === 'string' && /^[#a-zA-Z0-9(),.%\s/-]{1,40}$/.test(value[key])) state[key] = value[key];
+	}
+	if (typeof value.chatOpen === 'boolean') state.chatOpen = value.chatOpen;
+	if (Number.isFinite(value.chatWidth)) state.chatWidth = Math.min(900, Math.max(0, Math.round(value.chatWidth)));
+	if (typeof value.path === 'string' && /^\/[a-z0-9/_-]{0,40}$/i.test(value.path)) state.path = value.path;
+	return Object.keys(state).length > 0 ? state : null;
+}
+
 class SseWriter {
 	constructor(response) {
 		response.statusCode = 200;
@@ -170,6 +186,7 @@ export function createAiRoutes({ verifier, rag, queue, assistant, playground, hi
 				java: verifier.javaClientFor(request.verifiedToken),
 				message: body?.message,
 				viewportHint: typeof body?.viewportHint === 'string' ? body.viewportHint.slice(0, 120) : '',
+				uiState: sanitizeUiState(body?.uiState),
 				conversationId: typeof body?.conversationId === 'string' && UUID.test(body.conversationId) ? body.conversationId : undefined,
 				signal,
 			});

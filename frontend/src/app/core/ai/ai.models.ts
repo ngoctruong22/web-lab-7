@@ -186,6 +186,8 @@ export type ChatEvent =
 			notes: string[];
 	  }
 	| { type: 'theme.clear' }
+	/** The assistant changed something in the browser (appearance, chat layout, navigation); UiActionService runs it. */
+	| { type: 'ui'; action: string; args: Record<string, unknown> }
 	| { type: 'job'; jobId: string }
 	| { type: 'cleared'; conversationId: string }
 	| { type: 'done'; saved: boolean; conversationId: string | null; title: string | null }

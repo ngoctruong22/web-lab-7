@@ -21,7 +21,7 @@ import {
  */
 export const SCENE_LIMITS = {
 	maxObjects: 60,
-	maxDepth: 3,
+	maxDepth: 6,
 	maxAnimations: 6,
 	maxFrames: 24,
 	maxPoints: 24,
@@ -149,10 +149,11 @@ function parseAnimation(report: Collector, path: string, input: unknown): Animat
 		report.add(path, 'must be an object');
 		return null;
 	}
-	const hasEffect = input['effect'] !== undefined;
 	const hasFrames = Array.isArray(input['frames']);
-	if (hasEffect === hasFrames) {
-		report.add(path, 'needs exactly one of "effect" or "frames"');
+	// a preset together with keyframes is repaired in favour of the keyframes (the server does the same)
+	const hasEffect = input['effect'] !== undefined && !hasFrames;
+	if (!hasEffect && !hasFrames) {
+		report.add(path, 'needs "effect" (a preset name) or "frames" (a list of keyframes)');
 		return null;
 	}
 

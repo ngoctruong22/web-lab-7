@@ -1,5 +1,8 @@
 import { join } from 'node:path';
 import { createChatDataProvider } from './data/index.js';
+import { AgentCli } from './agent/cli.js';
+import { SemanticIndex } from './agent/semantic-index.js';
+import { BUILTIN_GUIDES_DIR, createSkills, GuideLibrary, loadSkillGuides } from './agent/skills/index.js';
 import { AssistantService } from './assistant/assistant-service.js';
 import { HistoryStore } from './assistant/history-store.js';
 import { createTools } from './assistant/student-tools.js';
@@ -67,11 +70,23 @@ export async function createAiModule({ config, javaApiUrl, javaApiTimeoutMs = 10
 		maxMessages: config.assistant.maxMessagesPerConversation,
 	});
 	const playground = new PlaygroundService({ llm });
+	const tools = createTools({ settings: config.assistant });
+
+	// The agent: skills (a guide file + handlers each), chosen by meaning, driven through one command-line tool.
+	const guideRoots = [{ dir: BUILTIN_GUIDES_DIR, prefix: 'skills' }];
+	if (config.assistant.guideDir) guideRoots.push({ dir: config.assistant.guideDir, prefix: '' });
+	const library = new GuideLibrary({ roots: guideRoots, embedder, cacheFile: join(config.dataDir, 'agent', 'docs-embeddings.json') });
+	const cli = new AgentCli({
+		skills: createSkills({ tools, rag, llm, queue, library, settings: config.assistant }),
+		guides: await loadSkillGuides(),
+		index: new SemanticIndex({ embedder, cacheFile: join(config.dataDir, 'agent', 'skills-embeddings.json') }),
+		settings: config.assistant,
+	});
+
 	const assistant = new AssistantService({
-		llm, rag, playground, history, queue,
+		llm, rag, playground, history, queue, cli, tools,
 		settings: config.assistant,
 		chatTitle: config.chatData.chatTitle,
-		tools: createTools({ settings: config.assistant }),
 	});
 	const limiter = new ConcurrencyLimiter();
 	const hub = new RealtimeHub({ queue, verifier, ...overrides.hubOptions });
@@ -88,6 +103,19 @@ export async function createAiModule({ config, javaApiUrl, javaApiTimeoutMs = 10
 		playground,
 		history,
 		verifier,
+		/**
+		 * Attaches every WebSocket endpoint to the HTTP server. Each hub takes the upgrades of its own path and marks
+		 * them; the last listener answers 404 to the rest, so a request for an unknown path is refused instead of hanging.
+		 */
+		attach(server) {
+			hub.attach(server);
+			voiceHub.attach(server);
+			server.on('upgrade', (request, socket) => {
+				if (request.upgradeHandled) return;
+				socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+				socket.destroy();
+			});
+		},
 		async shutdown() {
 			await voiceHub.close();
                         await hub.close();

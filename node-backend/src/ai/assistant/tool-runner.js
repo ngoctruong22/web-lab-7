@@ -77,7 +77,7 @@ export async function* runToolLoop({ llm, messages, tools, ctx, maxRounds, signa
 				}
 			}
 			if (!ok) summary = payload.error;
-			conversation.push({ role: 'tool', name: call.name, content: clipResult(payload) });
+			conversation.push({ role: 'tool', id: call.id, name: call.name, content: clipResult(payload) });
 			yield { type: 'tool.end', id, name: call.name, ok, summary };
 		}
 	}

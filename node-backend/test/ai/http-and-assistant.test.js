@@ -44,14 +44,14 @@ test('every AI endpoint refuses requests without a valid access token', async ()
 test('the LLM tools run with the caller\'s own token and nobody else\'s', async () => {
 	const before = service.java.requests.length;
 	const { events } = await chat('сколько студентов');
-	assert.deepEqual(eventNames(events).filter((name) => name.startsWith('tool')), ['tool.start', 'tool.end']);
+	assert.deepEqual(eventNames(events).filter((name) => name.startsWith('tool')), ['tool.start', 'tool.end', 'tool.start', 'tool.end']);
+	assert.deepEqual(events.filter((item) => item.event === 'tool.start').map((item) => item.data.name), ['use students', 'students count']);
 	const studentCalls = service.java.requests.slice(before).filter((request) => request.path === '/api/students');
 	assert.ok(studentCalls.length >= 1);
 	for (const request of studentCalls) assert.equal(request.token, USER_TOKEN);
 	assert.ok(service.java.requests.slice(before).every((request) => request.token !== INTERNAL_TOKEN));
 	const answer = finalText(events);
-	assert.match(answer, /students_count/);
-	assert.match(answer, /"count":25/);
+	assert.match(answer, /25 students/);
 });
 
 test('student tools never hand free-text notes to the model (prompt injection surface)', async () => {
@@ -176,7 +176,7 @@ test('ordinary Q&A is saved per user; another user cannot see or open it', async
 
 	const mine = await (await service.request(`/api/assistant/conversations/${done.conversationId}`, { token: USER_TOKEN })).json();
 	assert.deepEqual(mine.conversation.messages.map((item) => item.role), ['user', 'assistant']);
-	assert.deepEqual(mine.conversation.messages[1].meta.tools, [{ name: 'students_count', ok: true }]);
+	assert.deepEqual(mine.conversation.messages[1].meta.tools, [{ name: 'use students', ok: true }, { name: 'students count', ok: true }]);
 
 	const theirs = await service.request(`/api/assistant/conversations/${done.conversationId}`, { token: OTHER_USER_TOKEN });
 	assert.equal(theirs.status, 404);
@@ -200,7 +200,7 @@ test('a following question is built from the saved history; the playground and s
 		await ask('Как меня зовут?', conversationId);
 		const secondRequest = llm.calls.at(-1).messages;
 		assert.equal(secondRequest[0].role, 'system');
-		assert.match(secondRequest[0].content, /Your name is Stupid/);
+		assert.match(secondRequest[0].content, /You are Stupid/);
 		assert.deepEqual(secondRequest.slice(1).map((item) => item.role), ['user', 'assistant', 'user']);
 		assert.equal(secondRequest[1].content, 'Меня зовут Алиса');
 
@@ -376,6 +376,11 @@ test('websocket: a bad token, a missing auth message and unauthenticated traffic
 
 	const stranger = openSocket(service.wsUrl.replace('/ws/rag', '/ws/other'));
 	await assert.rejects(stranger.opened);
+
+	// the voice socket has its own path: it is claimed by its hub (not refused like an unknown path)
+	const voice = openSocket(service.wsUrl.replace('/ws/rag', '/ws/voice'));
+	await voice.opened;
+	voice.socket.close();
 });
 
 test('websocket: re-authenticating with a refreshed token works for the same user only', async () => {

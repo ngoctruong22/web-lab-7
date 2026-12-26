@@ -204,7 +204,12 @@ test('normalizeScene clamps what is repairable and reports what is not, with pat
 	assert.match(errors, /objects\[2\]\.d: must be SVG path data/);
 	assert.match(errors, /animations\[0\]\.frames: needs at least 2 frames/);
 	assert.match(errors, /unknown preset "teleport"/);
-	assert.match(errors, /exactly one of "effect"/);
+
+	// a preset and keyframes together are repaired in favour of the keyframes instead of being rejected
+	const conflict = normalizeScene({ objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, animations: [{ effect: 'spin', frames: [{ rotate: 0 }, { rotate: 90 }] }] }] });
+	assert.equal(conflict.ok, true);
+	assert.equal(conflict.scene.objects[0].animations[0].effect, undefined);
+	assert.equal(conflict.scene.objects[0].animations[0].frames.length, 2);
 
 	assert.equal(normalizeScene({ objects: [] }).ok, false);
 	assert.equal(normalizeScene(null).ok, false);
@@ -215,8 +220,8 @@ test('normalizeScene enforces limits (objects, nesting) and makes ids unique', (
 	assert.match(normalizeScene(many).errors.join('\n'), /too many objects/);
 
 	let nested = { type: 'circle', x: 0, y: 0, r: 5 };
-	for (let i = 0; i < 5; i += 1) nested = { type: 'group', x: 0, y: 0, children: [nested] };
-	assert.match(normalizeScene({ objects: [nested] }).errors.join('\n'), /nested 3 levels/);
+	for (let i = 0; i < 8; i += 1) nested = { type: 'group', x: 0, y: 0, children: [nested] };
+	assert.match(normalizeScene({ objects: [nested] }).errors.join('\n'), /nested 6 levels/);
 
 	const twins = normalizeScene({ objects: [{ type: 'circle', id: 'a', x: 0, y: 0, r: 5 }, { type: 'circle', id: 'a', x: 5, y: 0, r: 5 }] });
 	assert.equal(new Set(twins.scene.objects.map((object) => object.id)).size, 2);

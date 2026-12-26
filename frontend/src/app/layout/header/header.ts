@@ -5,6 +5,7 @@ import { ROLE_LABELS } from '../../core/auth/roles';
 import { AuthModalMode, AuthModalService } from '../../features/auth/auth-modal.service';
 import { AlertService } from '../../shared/ui/alert/alert.service';
 import { WebRtcService } from '../../core/webrtc/webrtc.service';
+import { AppearanceService } from '../../core/ui/appearance.service';
 import { ChatLayoutService } from '../../features/chat/chat-layout.service';
 
 /** Top bar: title, the profile icon and the login / registration / logout buttons. */
@@ -21,6 +22,7 @@ export class Header {
 	private readonly router = inject(Router);
 	protected readonly realtime = inject(WebRtcService);
 	protected readonly chatLayout = inject(ChatLayoutService);
+	protected readonly appearance = inject(AppearanceService);
 
 	/** Tooltip of the profile icon: who is signed in. */
 	protected readonly profileTitle = computed(() => {
@@ -34,6 +36,11 @@ export class Header {
 		// Do not let the click reach the document: it would drop the table row selection.
 		event.stopPropagation();
 		this.authModal.open(mode);
+	}
+
+	protected toggleDark(event: Event): void {
+		event.stopPropagation();
+		this.appearance.toggleMode(); // the same call the assistant makes for "switch to dark mode"
 	}
 
 	protected toggleChat(event: Event): void {

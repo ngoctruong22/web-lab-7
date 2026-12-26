@@ -17,6 +17,7 @@ export const COMMANDS = Object.freeze([
 	{ name: 'index', usage: '/index [status|start|rebuild]', description: 'Индексация переписки (запуск — только ADMIN)', persist: false },
 	{ name: 'status', usage: '/status', description: 'Состояние модели, индекса и вашей сессии', persist: false },
 	{ name: 'clear', usage: '/clear', description: 'Очистить текущий диалог', persist: false },
+	{ name: 'cli', usage: '/cli <команда>', description: 'Выполнить команду агента без модели: help, find <слова>, students count, appearance theme dark...', persist: false, needsArgs: true },
 	{ name: 'help', usage: '/help', description: 'Список команд', persist: false },
 ]);
 

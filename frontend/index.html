@@ -7,8 +7,25 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/jpeg" href="/assets/cats.jpg" />
 
+		<!-- Dark mode before the first paint (same storage key as AppearanceService) -->
+		<script>
+			try {
+				var saved = JSON.parse(localStorage.getItem('app_appearance') || 'null');
+				var mode = saved && saved.mode;
+				if (mode === 'system') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+				if (mode === 'dark') document.documentElement.setAttribute('data-appearance', 'dark');
+			} catch (error) {
+				/* storage unavailable: the light theme is used */
+			}
+		</script>
+
 		<!-- Initial loading -->
 		<style>
+			html[data-appearance='dark'] #initial-loading {
+				background: #0d1117;
+				color: #e6edf3;
+			}
+
 			#initial-loading {
 				position: fixed;
 				inset: 0;

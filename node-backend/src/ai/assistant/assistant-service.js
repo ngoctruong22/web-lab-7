@@ -1,6 +1,7 @@
 import { AuthError } from '../auth/identity-verifier.js';
 import { buildHistoryContext } from './history-store.js';
 import { COMMANDS, helpText, parseSlashCommand } from './commands.js';
+import { runAgent } from '../agent/agent-runner.js';
 import { runToolLoop } from './tool-runner.js';
 import { collectStudentStats } from './student-tools.js';
 import { listTemplates } from '../playground/templates.js';
@@ -41,7 +42,7 @@ function excerpt(message) {
 }
 
 export class AssistantService {
-	constructor({ llm, rag, playground, history, queue, settings, chatTitle, tools, pipelineInfo }) {
+	constructor({ llm, rag, playground, history, queue, settings, chatTitle, tools, pipelineInfo, cli = null }) {
 		this.llm = llm;
 		this.rag = rag;
 		this.playground = playground;
@@ -51,6 +52,7 @@ export class AssistantService {
 		this.chatTitle = chatTitle;
 		this.tools = tools;
 		this.pipelineInfo = pipelineInfo;
+		this.cli = cli;
 	}
 
 	listCommands() {
@@ -58,7 +60,14 @@ export class AssistantService {
 	}
 
 	listTools() {
+		if (this.#agentMode) {
+			return this.cli.names.map((name) => ({ name, description: this.cli.summary(name), commands: this.cli.usageLines(name).split('\n'), readOnly: true }));
+		}
 		return this.tools.map(({ name, description, parameters }) => ({ name, description, parameters, readOnly: true }));
+	}
+
+	get #agentMode() {
+		return this.settings.mode === 'cli' && this.cli !== null;
 	}
 
 	/**
@@ -66,7 +75,7 @@ export class AssistantService {
 	 *   meta, status, tool.start, tool.end, delta, retract, sources, playground, job, cleared, done
 	 * Errors are thrown (the HTTP layer turns them into an `error` event / status code).
 	 */
-	async *handle({ identity, java, message, conversationId, viewportHint = '', signal }) {
+	async *handle({ identity, java, message, conversationId, viewportHint = '', uiState = null, signal }) {
 		const text = typeof message === 'string' ? message.trim() : '';
 		if (text === '') throw new AssistantError('Message is empty');
 		if (text.length > MAX_MESSAGE_CHARS) throw new AssistantError(`Message is longer than ${MAX_MESSAGE_CHARS} characters`);
@@ -89,7 +98,7 @@ export class AssistantService {
 		}
 		yield { type: 'meta', conversationId: conversation?.id ?? conversationId ?? null, command: command?.name ?? null, persist };
 
-		const ctx = { identity, java, rag: this.rag, viewportHint, signal, sources: new Map() };
+		const ctx = { identity, java, rag: this.rag, viewportHint, uiState, signal, sources: new Map() };
 		let result;
 		for await (const event of this.#dispatch({ parsed, command, text, conversation, conversationId, ctx })) {
 			if (event.type === 'result') result = event;
@@ -112,7 +121,10 @@ export class AssistantService {
 
 	async *#dispatch({ parsed, command, text, conversation, conversationId, ctx }) {
 		if (!parsed) {
-			yield* this.#chat({ question: text, conversation, ctx, toolset: 'all' });
+			// no command typed: the model decides what to do
+			yield* this.#agentMode
+				? this.#agent({ question: text, conversation, ctx })
+				: this.#chat({ question: text, conversation, ctx, toolset: 'all' });
 			return;
 		}
 		if (!command) {
@@ -128,7 +140,12 @@ export class AssistantService {
 			case 'idiot': yield* this.#playground(parsed.args, ctx, { overlay: false }); break;
 			case 'templates': yield* this.#templates(); break;
 			case 'rag': yield* this.#rag(parsed.args, ctx); break;
-			case 'students': yield* this.#chat({ question: parsed.args, conversation, ctx, toolset: 'students' }); break;
+			case 'students':
+				yield* this.#agentMode
+					? this.#agent({ question: parsed.args, conversation, ctx, pinned: 'students' })
+					: this.#chat({ question: parsed.args, conversation, ctx, toolset: 'students' });
+				break;
+			case 'cli': yield* this.#cliLine(parsed.args, ctx); break;
 			case 'stats': yield* this.#stats(parsed.args, ctx); break;
 			case 'find': yield* this.#find(parsed.args, ctx); break;
 			case 'index': yield* this.#index(parsed.args, ctx); break;
@@ -141,6 +158,41 @@ export class AssistantService {
 	async *#say(text, extra = {}) {
 		yield { type: 'delta', text };
 		yield { type: 'result', text, ...extra };
+	}
+
+	// ---- the model decides: one command-line tool, skills chosen by meaning --------------------------
+	async *#agent({ question, conversation, ctx, pinned = null }) {
+		const session = { active: pinned };
+		const history = buildHistoryContext(conversation, this.settings.historyMaxChars);
+		yield { type: 'status', text: 'Думаю…' };
+		let answer = '';
+		let commands = [];
+		for await (const event of runAgent({ llm: this.llm, cli: this.cli, session, ctx, history, question, settings: this.settings, agentName: this.settings.agentName, signal: ctx.signal })) {
+			if (event.type === 'final') {
+				answer = event.text;
+				commands = event.commands;
+			} else {
+				yield event;
+			}
+		}
+		if (answer === '') answer = 'Не удалось сформировать ответ. Попробуйте переформулировать вопрос.';
+		const sources = [...ctx.sources.values()].slice(0, 8).map((item) => ({
+			messageId: item.messageId, quote: excerpt(item), quoteVerified: true, author: item.author, authorId: item.authorId,
+			date: item.date, text: item.text, replyToId: item.replyToId, chunkId: item.chunkId, score: item.score,
+		}));
+		if (sources.length > 0) yield { type: 'sources', kind: 'retrieved', items: sources };
+		yield { type: 'result', text: answer, sources, meta: commands.length > 0 ? { tools: commands } : undefined };
+	}
+
+	/** /cli <line>: the same command line the model uses, run by the person, without any model. */
+	async *#cliLine(line, ctx) {
+		if (!this.#agentMode) {
+			yield* this.#say('Командная строка агента выключена (ASSISTANT_MODE=tools).');
+			return;
+		}
+		const outcome = await this.cli.execute(line, { active: null }, ctx);
+		for (const effect of outcome.effects) yield effect;
+		yield* this.#say(`${outcome.ok ? '' : 'Ошибка: '}${outcome.text}`);
 	}
 
 	// ---- ordinary conversation: history + tools -------------------------------------------------

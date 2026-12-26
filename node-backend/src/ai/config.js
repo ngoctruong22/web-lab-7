@@ -130,6 +130,21 @@ export function loadAiConfig(env = process.env) {
 			maxConversations: readInteger(env, 'ASSISTANT_MAX_CONVERSATIONS', 30, 1, 500),
 			maxMessagesPerConversation: readInteger(env, 'ASSISTANT_MAX_MESSAGES', 200, 10, 5_000),
 			statsMaxRows: readInteger(env, 'ASSISTANT_STATS_MAX_ROWS', 3_000, 100, 20_000),
+			// How the assistant decides what to do (docs/lab7/AGENT_CLI.md):
+			//   cli    the model works through one command-line tool and sees only the few skills that fit the request
+			//   tools  the older mode: every read-only tool is described to the model up front
+			mode: readChoice(env, 'ASSISTANT_MODE', 'cli', ['cli', 'tools']),
+			// tool = native function calling with a tiny schema; text = no schema at all, the model writes "$ command" lines
+			agentProtocol: readChoice(env, 'AGENT_PROTOCOL', 'tool', ['tool', 'text']),
+			// semantic = embed the request and show the top skills; all = show every skill name (fine for a few skills)
+			agentSkillSelection: readChoice(env, 'AGENT_SKILL_SELECTION', 'semantic', ['semantic', 'all']),
+			agentSkillTopK: readInteger(env, 'AGENT_SKILL_TOP_K', 4, 1, 8),
+			agentMaxRounds: readInteger(env, 'AGENT_MAX_ROUNDS', 6, 1, 12),
+			agentContextChars: readInteger(env, 'AGENT_CONTEXT_CHARS', 12_000, 2_000, 200_000),
+			agentOutputChars: readInteger(env, 'AGENT_OUTPUT_CHARS', 1_800, 300, 20_000),
+			agentMaxTokens: readInteger(env, 'AGENT_MAX_TOKENS', 3_072, 256, 32_768),
+			// extra folder of guides (md/txt) for `docs search`; the skill guides are always included
+			guideDir: readString(env, 'GUIDE_DIR', ''),
 		}),
 	});
 }

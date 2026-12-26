@@ -108,7 +108,7 @@ export async function startService({ overrides = {}, env = {} } = {}) {
 	});
 	const ai = await createAiModule({ config: aiConfig, javaApiUrl: java.url, overrides });
 	const server = createServer(createApp({ config, auditJournal: { append: async () => ({ duplicate: false, eventId: 'x' }) }, aiRoutes: ai.routes }));
-	ai.hub.attach(server);
+	ai.attach(server);
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
