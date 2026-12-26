@@ -13,6 +13,7 @@ import { JobQueue } from './rag/job-queue.js';
 import { RagService } from './rag/rag-service.js';
 import { createVectorStore } from './rag/vector-store/index.js';
 import { RealtimeHub } from './realtime/hub.js';
+import { VoiceHub } from './realtime/voice-hub.js';
 import { createAiRoutes } from './routes.js';
 
 /** A provider that could not be created (bad CHAT_DATA_MODULE...) reports the reason on use instead of crashing startup. */
@@ -74,11 +75,13 @@ export async function createAiModule({ config, javaApiUrl, javaApiTimeoutMs = 10
 	});
 	const limiter = new ConcurrencyLimiter();
 	const hub = new RealtimeHub({ queue, verifier, ...overrides.hubOptions });
+        const voiceHub = new VoiceHub({ verifier, ...overrides.voiceHubOptions });
 	const routes = createAiRoutes({ verifier, rag, queue, assistant, playground, history, provider, limiter, llm });
 
 	return {
 		routes,
 		hub,
+                voiceHub,
 		queue,
 		rag,
 		assistant,
@@ -86,7 +89,8 @@ export async function createAiModule({ config, javaApiUrl, javaApiTimeoutMs = 10
 		history,
 		verifier,
 		async shutdown() {
-			await hub.close();
+			await voiceHub.close();
+                        await hub.close();
 			await queue.shutdown();
 			await store.close?.();
 			await provider.close?.();

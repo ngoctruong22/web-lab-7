@@ -21,6 +21,7 @@ const server = createServer(
 	createApp({ config, auditJournal, realtimeSessions, aiRoutes: ai?.routes }),
 );
 ai?.hub.attach(server);
+ai?.voiceHub?.attach(server);
 server.headersTimeout = config.headersTimeoutMs;
 server.requestTimeout = config.requestTimeoutMs;
 server.keepAliveTimeout = 5_000;

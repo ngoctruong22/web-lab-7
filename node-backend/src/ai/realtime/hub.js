@@ -45,11 +45,7 @@ export class RealtimeHub {
 				socket.destroy();
 				return;
 			}
-			if (pathname !== this.path) {
-				socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-				socket.destroy();
-				return;
-			}
+			if (pathname !== this.path) return;
 			if (this.sockets.size >= this.maxConnections) {
 				socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
 				socket.destroy();
