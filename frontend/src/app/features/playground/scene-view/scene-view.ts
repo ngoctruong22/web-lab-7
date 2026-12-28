@@ -34,12 +34,14 @@ import { Scene } from '../scene.model';
 	styles: `
 		:host {
 			display: block;
+			width: 100%;
+			height: 100%;
 		}
 		.stage {
 			display: block;
 			width: 100%;
-			height: auto;
-			aspect-ratio: 16 / 9;
+			height: 100%;
+			max-width: none;
 			border-radius: 8px;
 			background: #0f172a;
 		}
